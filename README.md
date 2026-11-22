@@ -44,6 +44,7 @@ Server config is in `config/manifestation.json` and is rewritten with sanitized 
 
 ### Top-Level Keys
 
+- `menuStyle` (`"modern"`; options: `modern`, `classic`. Client-side: how intent menus are drawn. `classic` keeps the original look. Read at game start)
 - `menuOpenLoopWindowMs` (`1400`, range `200..10000`)
 - `menuOpenLoopTriggerCount` (`3`, range `2..12`)
 - `intentRelayMaxRangeBlocks` (`-1`, range `-1..32`; `-1` = unlimited)

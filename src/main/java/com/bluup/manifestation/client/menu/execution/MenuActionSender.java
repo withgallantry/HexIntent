@@ -3,12 +3,14 @@ package com.bluup.manifestation.client.menu.execution;
 import com.bluup.manifestation.Manifestation;
 import com.bluup.manifestation.common.ManifestationNetworking;
 import com.bluup.manifestation.common.menu.MenuEntry;
+import com.bluup.manifestation.common.menu.MenuEntryState;
 import com.bluup.manifestation.common.menu.StoredIota;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -32,6 +34,10 @@ import java.util.UUID;
  * server runs that list through the live CastingVM in one shot, preserving
  * ravenmind and all existing stack state. Execution semantics are the same
  * as normal staff casting: unescaped literals still mishap.
+ *
+ * <p>After the button's iotas the packet carries whether the button keeps the
+ * menu open, and the state of every input in the menu (all pages), keyed by
+ * entry index.
  */
 public final class MenuActionSender {
 
@@ -63,7 +69,12 @@ public final class MenuActionSender {
     private MenuActionSender() {
     }
 
-    public static void send(MenuEntry entry, UUID sessionToken, List<InputDatum> inputs) {
+    public static void send(
+        MenuEntry entry,
+        UUID sessionToken,
+        List<InputDatum> inputs,
+        Map<Integer, MenuEntryState> states
+    ) {
         if (!entry.isButton()) {
             Manifestation.LOGGER.debug(
                     "MenuActionSender: entry '{}' is not a button, ignoring send",
@@ -99,6 +110,13 @@ public final class MenuActionSender {
         }
         // StoredIota.write puts a single CompoundTag on the wire.
         buf.writeCollection(actions, (packetBuf, stored) -> stored.write(packetBuf));
+
+        buf.writeBoolean(entry.keepOpen());
+        buf.writeVarInt(states.size());
+        for (Map.Entry<Integer, MenuEntryState> state : states.entrySet()) {
+            buf.writeVarInt(state.getKey());
+            state.getValue().write(buf);
+        }
 
         ClientPlayNetworking.send(
                 ManifestationNetworking.DISPATCH_ACTION_C2S,

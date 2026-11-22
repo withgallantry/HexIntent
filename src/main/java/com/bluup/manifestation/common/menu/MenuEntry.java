@@ -2,6 +2,7 @@ package com.bluup.manifestation.common.menu;
 
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -25,6 +26,13 @@ import java.util.Objects;
  * <p>For button entries, the {@code actions} list preserves order: iotas are
  * dispatched in the sequence they were pushed when the menu was defined.
  * Copied from my original documentation that wasn't hexdoc.
+ *
+ * <p>Buttons are either submit buttons (close the menu on click, the original
+ * behaviour) or keep-open buttons ({@link #keepOpen()}), which dispatch and
+ * leave the menu up so state can be changed in place.
+ *
+ * <p>{@link #stateId()} is server-only bookkeeping for Read/Set Intent State.
+ * It is never written to the wire, so it is always null on the client.
  */
 public final class MenuEntry {
     public enum Kind {
@@ -54,6 +62,9 @@ public final class MenuEntry {
     private final boolean selectMulti;
     private final List<Component> dropdownOptions;
     private final int dropdownSelected;
+    private final boolean keepOpen;
+    @Nullable
+    private final MenuStateId stateId;
 
     public MenuEntry(
             Kind kind,
@@ -73,6 +84,31 @@ public final class MenuEntry {
             List<Component> dropdownOptions,
             int dropdownSelected
     ) {
+        this(kind, label, actions, sliderMin, sliderMax, sliderHasCurrent, sliderCurrent, numericHasCurrent,
+            numericCurrent, checkboxChecked, selectOptions, selectOptionLabels, selectMaxRows, selectMulti,
+            dropdownOptions, dropdownSelected, false, null);
+    }
+
+    private MenuEntry(
+            Kind kind,
+            Component label,
+            List<StoredIota> actions,
+            double sliderMin,
+            double sliderMax,
+            boolean sliderHasCurrent,
+            double sliderCurrent,
+            boolean numericHasCurrent,
+            double numericCurrent,
+            boolean checkboxChecked,
+            List<StoredIota> selectOptions,
+            List<Component> selectOptionLabels,
+            int selectMaxRows,
+            boolean selectMulti,
+            List<Component> dropdownOptions,
+            int dropdownSelected,
+            boolean keepOpen,
+            @Nullable MenuStateId stateId
+    ) {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.label = Objects.requireNonNull(label, "label");
         this.actions = List.copyOf(actions);
@@ -89,10 +125,32 @@ public final class MenuEntry {
         this.selectMulti = selectMulti;
         this.dropdownOptions = List.copyOf(dropdownOptions);
         this.dropdownSelected = dropdownSelected;
+        this.keepOpen = keepOpen && kind == Kind.BUTTON;
+        this.stateId = stateId;
+    }
+
+    private MenuEntry copy(boolean newKeepOpen, @Nullable MenuStateId newStateId) {
+        return new MenuEntry(kind, label, actions, sliderMin, sliderMax, sliderHasCurrent, sliderCurrent,
+            numericHasCurrent, numericCurrent, checkboxChecked, selectOptions, selectOptionLabels, selectMaxRows,
+            selectMulti, dropdownOptions, dropdownSelected, newKeepOpen, newStateId);
+    }
+
+    /** Copy of this entry flagged as a keep-open button (ignored for non-buttons). */
+    public MenuEntry withKeepOpen(boolean value) {
+        return copy(value, stateId);
+    }
+
+    /** Copy of this entry carrying its resolved state ID (server-side only). */
+    public MenuEntry withStateId(@Nullable MenuStateId id) {
+        return copy(keepOpen, id);
     }
 
     public static MenuEntry button(Component label, List<StoredIota> actions) {
         return new MenuEntry(Kind.BUTTON, label, actions, 0.0, 0.0, false, 0.0, false, 0.0, false, List.of(), List.of(), 0, false, List.of(), 0);
+    }
+
+    public static MenuEntry button(Component label, List<StoredIota> actions, boolean keepOpen) {
+        return button(label, actions).withKeepOpen(keepOpen);
     }
 
     public static MenuEntry input(Component label) {
@@ -252,6 +310,16 @@ public final class MenuEntry {
         return dropdownSelected;
     }
 
+    /** True for buttons that dispatch without closing the menu. */
+    public boolean keepOpen() {
+        return keepOpen;
+    }
+
+    @Nullable
+    public MenuStateId stateId() {
+        return stateId;
+    }
+
     public void write(FriendlyByteBuf buf) {
         buf.writeEnum(kind);
         buf.writeComponent(label);
@@ -260,6 +328,7 @@ public final class MenuEntry {
             for (StoredIota a : actions) {
                 a.write(buf);
             }
+            buf.writeBoolean(keepOpen);
             return;
         }
 
@@ -368,6 +437,7 @@ public final class MenuEntry {
         for (int i = 0; i < n; i++) {
             actions[i] = StoredIota.read(buf);
         }
-        return MenuEntry.button(label, List.of(actions));
+        boolean keepOpen = buf.readBoolean();
+        return MenuEntry.button(label, List.of(actions), keepOpen);
     }
 }

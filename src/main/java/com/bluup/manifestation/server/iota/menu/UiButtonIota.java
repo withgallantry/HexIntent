@@ -12,16 +12,28 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * A menu button. Submit buttons (the original Intent Button, now named Intent
+ * Submit Button) close the menu when clicked; keep-open buttons dispatch and
+ * leave it up. The flag is stored as {@code keep_open} and is absent on
+ * buttons serialized before it existed, which therefore stay submit buttons.
+ */
 public final class UiButtonIota extends Iota {
     private final Iota label;
     private final List<Iota> actions;
+    private final boolean keepOpen;
     private final int depth;
     private final int size;
 
     public UiButtonIota(Iota label, List<Iota> actions) {
-        super(ManifestationUiIotaTypes.UI_BUTTON, List.of(label, List.copyOf(actions)));
+        this(label, actions, false);
+    }
+
+    public UiButtonIota(Iota label, List<Iota> actions, boolean keepOpen) {
+        super(ManifestationUiIotaTypes.UI_BUTTON, List.of(label, List.copyOf(actions), keepOpen));
         this.label = label;
         this.actions = List.copyOf(actions);
+        this.keepOpen = keepOpen;
 
         int maxChildDepth = label.depth();
         int totalSize = 1 + label.size();
@@ -43,6 +55,10 @@ public final class UiButtonIota extends Iota {
         return actions;
     }
 
+    public boolean isKeepOpen() {
+        return keepOpen;
+    }
+
     @Override
     public boolean isTruthy() {
         return true;
@@ -56,7 +72,7 @@ public final class UiButtonIota extends Iota {
         if (!Iota.tolerates(this.label, other.label)) {
             return false;
         }
-        if (this.actions.size() != other.actions.size()) {
+        if (this.keepOpen != other.keepOpen || this.actions.size() != other.actions.size()) {
             return false;
         }
         for (int i = 0; i < this.actions.size(); i++) {
@@ -76,6 +92,9 @@ public final class UiButtonIota extends Iota {
             actionList.add(IotaType.serialize(action));
         }
         NBTHelper.putList(out, "actions", actionList);
+        if (keepOpen) {
+            NBTHelper.putBoolean(out, "keep_open", true);
+        }
         return out;
     }
 

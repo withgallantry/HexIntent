@@ -7,15 +7,19 @@ import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
 import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughArgs
 import com.bluup.manifestation.Manifestation
 import com.bluup.manifestation.common.menu.MenuEntry
+import com.bluup.manifestation.common.menu.MenuStateId
 import com.bluup.manifestation.common.menu.StoredIota
+import com.bluup.manifestation.server.MenuIntentState
 import com.bluup.manifestation.server.iota.UiButtonIota
 import com.bluup.manifestation.server.iota.UiCheckboxIota
 import com.bluup.manifestation.server.iota.UiDropdownIota
+import com.bluup.manifestation.server.iota.UiIdentifiedIota
 import com.bluup.manifestation.server.iota.UiInputIota
 import com.bluup.manifestation.server.iota.UiNumericInputIota
 import com.bluup.manifestation.server.iota.UiSelectListIota
 import com.bluup.manifestation.server.iota.UiSectionIota
 import com.bluup.manifestation.server.iota.UiSliderIota
+import com.bluup.manifestation.server.mishap.MishapDuplicateIntentId
 import net.minecraft.network.chat.Component
 
 /**
@@ -35,6 +39,7 @@ import net.minecraft.network.chat.Component
  *   * UiSelectListIota(label, options, maxRows, multi)
  *   * UiDropdownIota(label, options)
  *   * UiSectionIota(label)
+ *   * UiIdentifiedIota(id, intent)  -> the intent, with a custom state ID
  *
  */
 internal object MenuReader {
@@ -63,11 +68,22 @@ internal object MenuReader {
         }
 
         val entries = mutableListOf<MenuEntry>()
+        val explicitIds = mutableListOf<MenuStateId?>()
+        val positions = mutableListOf<Int>()
         var index = 0
-        for (entryIota in buttonsIota.list) {
+        for (rawIota in buttonsIota.list) {
+            var entryIota = rawIota
+            var explicitId: MenuStateId? = null
+            if (entryIota is UiIdentifiedIota) {
+                explicitId = MenuIntentState.idFrom(entryIota.id)
+                entryIota = entryIota.intent
+            }
+
             val entry = tryReadEntry(entryIota, index)
             if (entry != null) {
                 entries.add(entry)
+                explicitIds.add(explicitId)
+                positions.add(index)
             } else {
                 Manifestation.LOGGER.warn(
                     "MenuReader: entry[{}] REJECTED (see prior warning for reason)",
@@ -76,7 +92,31 @@ internal object MenuReader {
             }
             index++
         }
-        return ReadResult(title, entries)
+        return ReadResult(title, assignStateIds(entries, explicitIds, positions))
+    }
+
+    /**
+     * Every intent gets an ID: its custom one, or else its position in the
+     * intent list. Custom IDs win: if another intent's custom ID equals this
+     * intent's position, this intent has no ID until it is given a custom one.
+     * Two intents with the same custom ID is a hex bug, so it mishaps.
+     */
+    private fun assignStateIds(
+        entries: List<MenuEntry>,
+        explicitIds: List<MenuStateId?>,
+        positions: List<Int>
+    ): List<MenuEntry> {
+        val claimed = HashSet<MenuStateId>()
+        for (id in explicitIds) {
+            if (id != null && !claimed.add(id)) {
+                throw MishapDuplicateIntentId(id.toString())
+            }
+        }
+
+        return entries.mapIndexed { i, entry ->
+            val id = explicitIds[i] ?: MenuStateId.ofIndex(positions[i]).takeIf { it !in claimed }
+            entry.withStateId(id)
+        }
     }
 
     fun readColumnCount(stack: MutableList<Iota>): Int {
@@ -139,7 +179,7 @@ internal object MenuReader {
                     )
                     null
                 } else {
-                    MenuEntry.button(entryIota.label.display(), stored)
+                    MenuEntry.button(entryIota.label.display(), stored, entryIota.isKeepOpen)
                 }
             }
 

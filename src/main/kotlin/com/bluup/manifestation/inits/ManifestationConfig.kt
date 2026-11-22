@@ -13,6 +13,8 @@ import java.nio.file.StandardOpenOption
  * Minimal JSON config for server-side Manifestation behavior.
  */
 object ManifestationConfig {
+    private const val DEFAULT_MENU_STYLE = "modern"
+    private const val CLASSIC_MENU_STYLE = "classic"
     private const val DEFAULT_MENU_LOOP_WINDOW_MS = 1400L
     private const val DEFAULT_MENU_LOOP_TRIGGER_COUNT = 3
     private const val DEFAULT_INTENT_RELAY_MAX_RANGE_BLOCKS = -1
@@ -76,6 +78,9 @@ object ManifestationConfig {
 
     private val gson = GsonBuilder().setPrettyPrinting().create()
     private val configPath = FabricLoader.getInstance().configDir.resolve("manifestation.json")
+
+    @Volatile
+    private var menuStyle: String = DEFAULT_MENU_STYLE
 
     @Volatile
     private var menuLoopWindowMs: Long = DEFAULT_MENU_LOOP_WINDOW_MS
@@ -162,6 +167,7 @@ object ManifestationConfig {
         val loaded = readOrNull()
         val effective = sanitize(loaded)
 
+        menuStyle = effective.raw.menuStyle
         menuLoopWindowMs = effective.raw.menuOpenLoopWindowMs
         menuLoopTriggerCount = effective.raw.menuOpenLoopTriggerCount
         intentRelayMaxRangeBlocks = effective.raw.intentRelayMaxRangeBlocks
@@ -222,6 +228,9 @@ object ManifestationConfig {
             tuning.safeInlineForeachRemainingCap
         )
     }
+
+    /** Client-side: draw intent menus in the original (pre-shader) style. */
+    fun classicMenus(): Boolean = menuStyle == CLASSIC_MENU_STYLE
 
     fun menuOpenLoopWindowMs(): Long = menuLoopWindowMs
 
@@ -392,7 +401,12 @@ object ManifestationConfig {
         }
         val resolvedTuning = SplinterPerformanceTuning.resolveTuning(resolvedPreset, effectiveAdvanced)
 
+        // Gson can hand back null for a non-null Kotlin field when the JSON says null.
+        val styleRaw = (raw.menuStyle as String?)?.trim()?.lowercase()
+        val menuStyleSanitized = if (styleRaw == CLASSIC_MENU_STYLE) CLASSIC_MENU_STYLE else DEFAULT_MENU_STYLE
+
         val sanitized = raw.copy(
+            menuStyle = menuStyleSanitized,
             menuOpenLoopWindowMs = raw.menuOpenLoopWindowMs.coerceIn(
                 MIN_MENU_LOOP_WINDOW_MS,
                 MAX_MENU_LOOP_WINDOW_MS
@@ -489,7 +503,9 @@ object ManifestationConfig {
             preset = resolvedPreset,
             advanced = effectiveAdvanced,
             resolvedTuning = resolvedTuning,
-            shouldRewrite = inferredCustomFromLegacy || presetFallbackUsed || legacyAdvancedTopLevelPresent
+            // A config written before menuStyle existed is rewritten once so the option shows up in the file.
+            shouldRewrite = inferredCustomFromLegacy || presetFallbackUsed || legacyAdvancedTopLevelPresent ||
+                (loaded != null && "menuStyle" !in presentKeys)
         )
     }
 
@@ -519,6 +535,7 @@ object ManifestationConfig {
         }
 
         return WritableConfig(
+            menuStyle = raw.menuStyle,
             menuOpenLoopWindowMs = raw.menuOpenLoopWindowMs,
             menuOpenLoopTriggerCount = raw.menuOpenLoopTriggerCount,
             intentRelayMaxRangeBlocks = raw.intentRelayMaxRangeBlocks,
@@ -556,6 +573,7 @@ object ManifestationConfig {
     )
 
     private data class RawConfig(
+        var menuStyle: String = DEFAULT_MENU_STYLE,
         var menuOpenLoopWindowMs: Long = DEFAULT_MENU_LOOP_WINDOW_MS,
         var menuOpenLoopTriggerCount: Int = DEFAULT_MENU_LOOP_TRIGGER_COUNT,
         var intentRelayMaxRangeBlocks: Int = DEFAULT_INTENT_RELAY_MAX_RANGE_BLOCKS,
@@ -631,6 +649,7 @@ object ManifestationConfig {
     }
 
     private data class WritableConfig(
+        val menuStyle: String,
         val menuOpenLoopWindowMs: Long,
         val menuOpenLoopTriggerCount: Int,
         val intentRelayMaxRangeBlocks: Int,

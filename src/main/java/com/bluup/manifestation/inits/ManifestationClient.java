@@ -2,12 +2,14 @@ package com.bluup.manifestation.client;
 
 import com.bluup.manifestation.Manifestation;
 import com.bluup.manifestation.client.menu.ui.MenuScreen;
+import com.bluup.manifestation.client.menu.ui.MenuShaders;
 import com.bluup.manifestation.client.hud.StaffBatteryHudOverlay;
 import com.bluup.manifestation.client.render.CorridorPortalBlockEntityRenderer;
 import com.bluup.manifestation.client.render.EquationSynthBlockEntityRenderer;
 import com.bluup.manifestation.client.render.IntentRelayBlockEntityRenderer;
 import com.bluup.manifestation.client.render.MindVaultBlockEntityRenderer;
 import com.bluup.manifestation.common.ManifestationNetworking;
+import com.bluup.manifestation.common.menu.MenuEntryState;
 import com.bluup.manifestation.common.menu.MenuPayload;
 import com.bluup.manifestation.server.ManifestationConfig;
 import com.bluup.manifestation.server.block.ManifestationBlocks;
@@ -23,12 +25,18 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+
 /**
  * Client entrypoint. Runs on every client, both connected-to-dedicated-server
  * and singleplayer.
  *
  */
 public final class ManifestationClient implements ClientModInitializer {
+
+    private static final int MAX_STATE_UPDATES = 1024;
 
     @Override
     public void onInitializeClient() {
@@ -72,6 +80,7 @@ public final class ManifestationClient implements ClientModInitializer {
         EquationCloudVisuals.register();
         SpellCircleVisuals.register();
         StaffBatteryHudOverlay.register();
+        MenuShaders.register();
 
         ItemTooltipCallback.EVENT.register((stack, context, lines) -> {
             if (stack.isEmpty() || stack.is(ManifestationItems.MEMORY_CRYSTAL)) {
@@ -105,6 +114,36 @@ public final class ManifestationClient implements ClientModInitializer {
         );
 
         ClientPlayNetworking.registerGlobalReceiver(
+                ManifestationNetworking.MENU_STATE_S2C,
+                (client, handler, buf, responseSender) -> {
+                    final UUID token;
+                    final Map<Integer, MenuEntryState> updates = new LinkedHashMap<>();
+                    try {
+                        token = buf.readUUID();
+                        int count = buf.readVarInt();
+                        if (count < 0 || count > MAX_STATE_UPDATES) {
+                            Manifestation.LOGGER.warn("Manifestation: ignoring menu state packet with {} updates", count);
+                            return;
+                        }
+                        for (int i = 0; i < count; i++) {
+                            int index = buf.readVarInt();
+                            updates.put(index, MenuEntryState.read(buf));
+                        }
+                    } catch (Throwable t) {
+                        Manifestation.LOGGER.error("Manifestation: failed to decode menu state packet", t);
+                        return;
+                    }
+
+                    client.execute(() -> {
+                        // Only the menu these updates were written for; stale ones are dropped.
+                        if (client.screen instanceof MenuScreen screen && screen.sessionToken().equals(token)) {
+                            screen.applyStateUpdates(updates);
+                        }
+                    });
+                }
+        );
+
+        ClientPlayNetworking.registerGlobalReceiver(
                 ManifestationNetworking.OPEN_EQUATION_SYNTH_S2C,
                 (client, handler, buf, responseSender) -> {
                     final var pos = buf.readBlockPos();
@@ -129,14 +168,17 @@ public final class ManifestationClient implements ClientModInitializer {
             state.clear();
         }
 
+        // A menu already on screen is replaced rather than kept: opening a menu
+        // replaces the server session, so the old screen could no longer
+        // dispatch. This is also how an Intent Button rebuilds its own menu.
         if (state.isActive()) {
             Manifestation.LOGGER.debug(
-                    "Manifestation: menu arrived while another is active; dropping.");
-            return;
+                    "Manifestation: menu arrived while another is active; replacing it.");
         }
 
         InteractionHand hand = payload.hand();
-        state.open(payload, hand);
+        // Swap screens first: the old MenuScreen clears the active state as it is removed.
         mc.setScreen(new MenuScreen(payload, hand));
+        state.open(payload, hand);
     }
 }

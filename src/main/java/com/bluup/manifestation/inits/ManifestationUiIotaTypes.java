@@ -54,14 +54,17 @@ public final class ManifestationUiIotaTypes {
                 var cAction = HexUtils.downcast(actionTag, CompoundTag.TYPE);
                 actions.add(IotaType.deserialize(cAction, world));
             }
-            return new UiButtonIota(label, actions);
+            // Absent on buttons saved before keep-open existed -> submit button.
+            boolean keepOpen = NBTHelper.getBoolean(ctag, "keep_open");
+            return new UiButtonIota(label, actions, keepOpen);
         }
 
         @Override
         public Component display(Tag tag) {
             var ctag = HexUtils.downcast(tag, CompoundTag.TYPE);
             var labelTag = NBTHelper.getCompound(ctag, "label");
-            return displayWithQuotedLabel("IntentButton", labelTag, ChatFormatting.GOLD)
+            boolean keepOpen = NBTHelper.getBoolean(ctag, "keep_open");
+            return displayWithQuotedLabel(keepOpen ? "IntentButton" : "IntentSubmitButton", labelTag, ChatFormatting.GOLD)
                 .append(Component.literal(")").withStyle(ChatFormatting.GOLD));
         }
 
@@ -292,6 +295,33 @@ public final class ManifestationUiIotaTypes {
         }
     };
 
+    public static final IotaType<UiIdentifiedIota> UI_IDENTIFIED = new IotaType<>() {
+        @Nullable
+        @Override
+        public UiIdentifiedIota deserialize(Tag tag, ServerLevel world) throws IllegalArgumentException {
+            var ctag = HexUtils.downcast(tag, CompoundTag.TYPE);
+            Iota id = IotaType.deserialize(NBTHelper.getCompound(ctag, "id"), world);
+            Iota intent = IotaType.deserialize(NBTHelper.getCompound(ctag, "intent"), world);
+            return new UiIdentifiedIota(id, intent);
+        }
+
+        @Override
+        public Component display(Tag tag) {
+            var ctag = HexUtils.downcast(tag, CompoundTag.TYPE);
+            Component inner = IotaType.getDisplay(NBTHelper.getCompound(ctag, "intent"));
+            Component id = IotaType.getDisplay(NBTHelper.getCompound(ctag, "id"));
+            return Component.empty()
+                .append(inner)
+                .append(Component.literal(" #").withStyle(ChatFormatting.GRAY))
+                .append(id.copy().withStyle(ChatFormatting.WHITE));
+        }
+
+        @Override
+        public int color() {
+            return 0xff_d6a500;
+        }
+    };
+
     public static final IotaType<PresenceIntentIota> PRESENCE_INTENT = new IotaType<>() {
         @Nullable
         @Override
@@ -437,6 +467,7 @@ public final class ManifestationUiIotaTypes {
         Registry.register(HexIotaTypes.REGISTRY, Manifestation.id("intent_select_list"), UI_SELECT_LIST);
         Registry.register(HexIotaTypes.REGISTRY, Manifestation.id("intent_section"), UI_SECTION);
         Registry.register(HexIotaTypes.REGISTRY, Manifestation.id("intent_dropdown"), UI_DROPDOWN);
+        Registry.register(HexIotaTypes.REGISTRY, Manifestation.id("intent_identified"), UI_IDENTIFIED);
         Registry.register(HexIotaTypes.REGISTRY, Manifestation.id("presence_intent"), PRESENCE_INTENT);
         Registry.register(HexIotaTypes.REGISTRY, Manifestation.id("memory"), MEMORY);
         Registry.register(HexIotaTypes.REGISTRY, Manifestation.id("equation_particle"), EQUATION_PARTICLE);

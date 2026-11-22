@@ -1,77 +1,121 @@
 package com.bluup.manifestation.client.menu.ui;
 
 import com.bluup.manifestation.Manifestation;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.bluup.manifestation.client.ActiveMenuState;
 import com.bluup.manifestation.client.menu.execution.MenuActionSender;
 import com.bluup.manifestation.common.menu.MenuEntry;
+import com.bluup.manifestation.common.menu.MenuEntryState;
 import com.bluup.manifestation.common.menu.MenuPayload;
 import com.bluup.manifestation.common.menu.StoredIota;
+import com.bluup.manifestation.server.ManifestationConfig;
+import net.minecraft.Util;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import org.joml.Matrix4f;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
-/**
- * Renders a menu payload as a non-pausing modal screen.
- * LIST uses a single column, GRID uses a computed column count,
- * and RADIAL arranges button entries as wedge sectors around a ring.
- */
+import static com.bluup.manifestation.client.menu.ui.MenuPalette.a;
+import static com.bluup.manifestation.client.menu.ui.MenuPalette.mix;
+
 public final class MenuScreen extends Screen {
 
-    // Shared layout constants.
+    private record Metrics(
+        int rowHeight,
+        int selectRowHeight,
+        int sectionHeight,
+        int rowSpacing,
+        int sectionExtraGap,
+        int gridGap,
+        int panelPadding,
+        int headerGap,
+        int minPanelMargin,
+        int pagerHeight,
+        int pagerButtonWidth,
+        int pagerMargin
+    ) {
+        static final Metrics MODERN = new Metrics(18, 14, 16, 3, 4, 4, 10, 10, 16, 14, 16, 8);
+        static final Metrics CLASSIC = new Metrics(20, 20, 26, 4, 0, 4, 8, 8, 24, 20, 20, 6);
+    }
+
     private static final int MAX_INPUT_STRING_CHARS = 500;
-    private static final int BUTTON_HEIGHT = 20;
-    private static final int SELECT_LIST_ROW_HEIGHT = 20;
-    private static final int SECTION_HEIGHT = 26;
-    private static final int BUTTON_SPACING = 4;
-    private static final int TITLE_MARGIN = 8;
-    private static final int PANEL_PADDING = 8;
+    private static final int SELECT_LIST_MAX_ROWS = 12;
+    private static final int TEXT_INSET = 6;
+    private static final int LIST_BUTTON_TEXT_X = 16;
+    private static final int CHECK_TEXT_X = 21;
+    private static final int SELECT_TEXT_X = 17;
+    private static final int CHEVRON_SPACE = 14;
+    private static final int ACTION_CHEVRON_INSET = 9;
+    private static final int ACTION_CHEVRON_SPACE = 18;
+    private static final int SCROLLBAR_SPACE = 8;
 
-    // List layout constants.
-    private static final int LIST_BUTTON_MIN_WIDTH = 200;
-    private static final int LIST_BUTTON_MAX_WIDTH = 420;
+    private static final int LIST_MIN_WIDTH = 150;
+    private static final int LIST_MAX_WIDTH = 240;
+    private static final int INPUT_MIN_WIDTH = 140;
 
-    // Grid layout constants.
-    private static final int GRID_BUTTON_WIDTH = 120;
+    private static final int GRID_MIN_CELL = 64;
+    private static final int GRID_MAX_CELL = 150;
+    private static final int GRID_INPUT_MIN_CELL = 96;
 
-    // Radial layout constants.
-    private static final int RADIAL_OUTER_RADIUS = 122;
-    private static final int RADIAL_INNER_RADIUS = 44;
-    private static final int RADIAL_FILL_STEPS = 28;
-    private static final double RADIAL_GAP_RADIANS = Math.toRadians(4.0);
-    private static final int RADIAL_HOVER_SPARK_COUNT = 12;
-    private static final int RADIAL_HOVER_SPARK_TRAIL = 2;
+    private static final int RADIAL_MAX_OUTER = 112;
+    private static final int RADIAL_MIN_OUTER = 64;
+    private static final float RADIAL_INNER_RATIO = 0.38f;
+    private static final int RADIAL_RING_MARGIN = 10;
+    private static final int RADIAL_PER_PAGE = 8;
 
-    private static final int INTRO_TRACE_TICKS = 12;
-    private static final int INK_REVEAL_TICKS = 18;
-    private static final int PAGE_BUTTON_WIDTH = 20;
-    private static final int PAGE_CONTROLS_HEIGHT = 20;
-    private static final int PAGE_CONTROLS_MARGIN = 6;
-    private static final int MIN_PANEL_MARGIN = 24;
+    private static final int CLASSIC_LIST_MIN_WIDTH = 200;
+    private static final int CLASSIC_LIST_MAX_WIDTH = 420;
+    private static final int CLASSIC_GRID_CELL = 120;
+    private static final int CLASSIC_RADIAL_OUTER = 122;
+    private static final int CLASSIC_RADIAL_INNER = 44;
+
+    private static final int PAGER_MAX_DOTS = 9;
+    private static final int PAGE_DOT = 4;
+    private static final int PAGE_DOT_ACTIVE = 10;
+    private static final int PAGE_DOT_GAP = 4;
+
+    private static final float SUMMON_BACKDROP_SECONDS = 0.25f;
+    private static final float SUMMON_CIRCLE_SECONDS = 0.5f;
+    private static final float SUMMON_PANEL_DELAY = 0.05f;
+    private static final float SUMMON_PANEL_SECONDS = 0.38f;
+    private static final float SUMMON_CONTENT_DELAY = 0.16f;
+    private static final float SUMMON_CONTENT_SECONDS = 0.24f;
+    private static final float TITLE_REVEAL_SECONDS = 0.35f;
+    private static final float DISMISS_SECONDS = 0.2f;
+
+    private static final float SIGIL_CLEARANCE = 12.0f;
+    private static final float SIGIL_MAX_OVERHANG = 56.0f;
+    private static final float SIGIL_SCREEN_MARGIN = 6.0f;
+    private static final float SIGIL_MIN_RADIUS = 60.0f;
+    private static final float RADIAL_SIGIL_GAP = 30.0f;
+    private static final float CORNER_GEM_INSET = 1.76f;
+    private static final float HOVER_RATE = 12.0f;
+    private static final float SHEEN_SECONDS = 0.55f;
 
     private final MenuPayload menu;
     private final InteractionHand hand;
+    private final MenuPalette palette;
+    private final boolean classic;
+    private final Metrics m;
+    @Nullable
+    private ClassicMenuArt classicArt;
+    private int animTick;
     private boolean closeAfterSelection;
     private final Map<Integer, EditBox> inputBoxes = new LinkedHashMap<>();
     private final Map<Integer, EditBox> numericInputBoxes = new LinkedHashMap<>();
@@ -80,51 +124,307 @@ public final class MenuScreen extends Screen {
     private final Map<Integer, MenuSelectList> selectListBoxes = new LinkedHashMap<>();
     private final Map<Integer, List<StoredIota>> selectListPayloads = new LinkedHashMap<>();
     private final Map<Integer, MenuDropdown> dropdownBoxes = new LinkedHashMap<>();
-    private final Map<Integer, EntryBounds> entryBounds = new LinkedHashMap<>();
+    private final Map<Integer, Button> buttonWidgets = new LinkedHashMap<>();
     private final Map<Integer, Component> radialTruncatedTooltips = new LinkedHashMap<>();
-    private int animTick;
+    private final MenuEntryState[] entryStates;
+    private final List<Integer> layoutIndices;
+    private List<Integer> pageIndices = List.of();
+    private List<MenuEntry> pageEntries = List.of();
+    private List<Integer> pageBounds = List.of(0, 0);
     private int currentPage;
     private int totalPages = 1;
-    private int entriesPerPage = Integer.MAX_VALUE;
     private int effectiveColumns = 1;
 
-    private static final class EntryBounds {
-        final int x;
-        final int y;
-        final int w;
-        final int h;
+    private int panelX;
+    private int panelY;
+    private int panelW;
+    private int panelH;
+    private int innerWidth = LIST_MIN_WIDTH;
+    private int cellWidth = GRID_MIN_CELL;
+    private int contentTop;
+    private String fittedTitle = "";
+    private List<PositionedEntry> placements = List.of();
+    @Nullable
+    private RadialGeometry radialGeometry;
+    private final float[] radialHover = new float[RADIAL_PER_PAGE];
 
-        EntryBounds(int x, int y, int w, int h) {
-            this.x = x;
-            this.y = y;
-            this.w = w;
-            this.h = h;
-        }
+    private long openedAtMs;
+    private long lastFrameMs;
+    private float frameDelta;
 
-        boolean contains(int px, int py) {
-            return px >= x && px < x + w && py >= y && py < y + h;
-        }
+    private long dismissAtMs = -1L;
+    @Nullable
+    private Component pendingTooltip;
+
+    private record EntryBounds(int x, int y, int w, int h) {
     }
 
-    private static final class PositionedEntry {
-        final int index;
-        final MenuEntry entry;
-        final EntryBounds bounds;
-
-        PositionedEntry(int index, MenuEntry entry, EntryBounds bounds) {
-            this.index = index;
-            this.entry = entry;
-            this.bounds = bounds;
-        }
+    private record PositionedEntry(int index, MenuEntry entry, EntryBounds bounds) {
     }
 
     private record RadialGeometry(int centerX, int centerY, int outerRadius, int innerRadius) {
+    }
+
+    private abstract class MenuButton extends Button {
+        protected float hover;
+        protected float press;
+        private long hotSinceMs = -1L;
+
+        MenuButton(int x, int y, int width, int height, Component message, OnPress onPress) {
+            super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
+        }
+
+        @Override
+        public void onPress() {
+            press = 1.0f;
+            super.onPress();
+        }
+
+        protected boolean hot() {
+            return this.active && (this.isHovered() || keyboardFocused(this));
+        }
+
+        protected float sheen() {
+            if (hotSinceMs < 0L) {
+                return -1.0f;
+            }
+            float t = (Util.getMillis() - hotSinceMs) / (SHEEN_SECONDS * 1000.0f);
+            return t >= 1.0f ? -1.0f : Mth.lerp(t, -0.15f, 1.15f);
+        }
+
+        @Override
+        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            if (classic) {
+                super.renderWidget(graphics, mouseX, mouseY, partialTick);
+                return;
+            }
+            boolean hot = hot();
+            if (hot && hotSinceMs < 0L) {
+                hotSinceMs = Util.getMillis();
+            } else if (!hot) {
+                hotSinceMs = -1L;
+            }
+            hover = approach(hover, hot ? 1.0f : 0.0f, HOVER_RATE);
+            press = Math.max(0.0f, press - frameDelta * 3.0f);
+            paint(graphics);
+        }
+
+        protected abstract void paint(GuiGraphics graphics);
+    }
+
+    private final class ActionButton extends MenuButton {
+        private final boolean leftAligned;
+
+        ActionButton(int x, int y, int width, int height, Component label, OnPress onPress, boolean leftAligned) {
+            super(x, y, width, height, label, onPress);
+            this.leftAligned = leftAligned;
+        }
+
+        @Override
+        protected void paint(GuiGraphics graphics) {
+            MenuPalette p = palette;
+            int x = getX();
+            int y = getY();
+            int w = width;
+            int h = height;
+            float lit = Math.max(hover, press);
+            drawRaised(graphics, x, y, w, h, hover, press, sheen(), 1.0f);
+
+            int textColor = opaque(p.textBright());
+            int textY = y + (h - 8) / 2;
+            if (leftAligned) {
+                MenuPainter.diamond(
+                    graphics,
+                    x + 8.0f,
+                    textY + 3.5f,
+                    3.0f + hover,
+                    mix(a(p.accent(), 0.85f), opaque(p.textBright()), lit),
+                    a(p.glow(), 0.35f + 0.4f * lit),
+                    3.0f
+                );
+                int chevronX = x + w - ACTION_CHEVRON_INSET + Math.round(hover);
+                drawChevron(graphics, chevronX, y + h / 2, 1, mix(a(p.accent(), 0.8f), opaque(p.textBright()), lit));
+                int textX = x + LIST_BUTTON_TEXT_X;
+                drawLabel(graphics, getMessage(), textX, textY, x + w - ACTION_CHEVRON_SPACE - textX, textColor, isHovered(), true);
+            } else {
+                drawLabelCentered(graphics, getMessage(), x + w / 2, textY, w - TEXT_INSET * 2, textColor, isHovered(), true);
+            }
+        }
+    }
+
+    private final class PagerButton extends MenuButton {
+        private final int direction;
+
+        PagerButton(int x, int y, int width, int height, Component label, OnPress onPress, int direction) {
+            super(x, y, width, height, label, onPress);
+            this.direction = direction;
+        }
+
+        @Override
+        protected void paint(GuiGraphics graphics) {
+            MenuPalette p = palette;
+            float dim = this.active ? 1.0f : 0.3f;
+            drawRaised(graphics, getX(), getY(), width, height, hover, press, -1.0f, dim);
+            int color = this.active ? opaque(p.textBright()) : a(p.textMuted(), 0.6f);
+            drawChevron(graphics, getX() + width / 2, getY() + height / 2, direction, color);
+        }
+    }
+
+    private final class MenuCheckbox extends MenuButton {
+        private final Component label;
+        private boolean checked;
+        private float checkAnim;
+
+        MenuCheckbox(int x, int y, int width, int height, Component label, boolean checked) {
+            super(x, y, width, height, label, btn -> {
+            });
+            this.label = label;
+            this.checked = checked;
+            this.checkAnim = checked ? 1.0f : 0.0f;
+            updateMessage();
+        }
+
+        @Override
+        public void onPress() {
+            checked = !checked;
+            press = 1.0f;
+            updateMessage();
+        }
+
+        private void updateMessage() {
+            this.setMessage(Component.empty().append(label).append(Component.literal(checked ? ": [x]" : ": [ ]")));
+        }
+
+        boolean checked() {
+            return checked;
+        }
+
+        void setChecked(boolean value) {
+            this.checked = value;
+            updateMessage();
+        }
+
+        @Override
+        protected void paint(GuiGraphics graphics) {
+            MenuPalette p = palette;
+            int x = getX();
+            int y = getY();
+            checkAnim = approach(checkAnim, checked ? 1.0f : 0.0f, HOVER_RATE * 1.4f);
+            drawField(graphics, x, y, width, height, hover, 0.0f);
+
+            int boxX = x + 5;
+            int boxY = y + (height - 10) / 2;
+            MenuPainter.box(boxX, boxY, 10, 10)
+                .radius(2.5f)
+                .fill(a(p.inkDeep(), 0.9f))
+                .border(mix(a(p.accentSoft(), 0.75f), a(p.accent(), 1.0f), Math.max(hover, checkAnim * 0.7f)))
+                .glow(a(p.glow(), 0.3f * checkAnim), 4.0f)
+                .draw(graphics);
+            if (checkAnim > 0.02f) {
+                MenuPainter.diamond(
+                    graphics,
+                    boxX + 5.0f,
+                    boxY + 5.0f,
+                    4.5f * checkAnim,
+                    a(p.accent(), checkAnim),
+                    a(p.glow(), 0.75f * checkAnim),
+                    3.0f
+                );
+            }
+
+            int textColor = mix(opaque(p.text()), opaque(p.textBright()), hover);
+            int textX = x + CHECK_TEXT_X;
+            drawLabel(graphics, label, textX, y + (height - 8) / 2, x + width - TEXT_INSET - textX, textColor, isHovered());
+        }
+    }
+
+    private final class MenuDropdown extends MenuButton {
+        private final Component label;
+        private final List<Component> options;
+        private int selected;
+
+        MenuDropdown(int x, int y, int width, int height, Component label, List<Component> options, int selected) {
+            super(x, y, width, height, label, btn -> {
+            });
+            this.label = label;
+            this.options = List.copyOf(options);
+            this.selected = this.options.isEmpty() ? 0 : Math.max(0, Math.min(selected, this.options.size() - 1));
+            updateMessage();
+        }
+
+        @Override
+        public void onPress() {
+            if (!options.isEmpty()) {
+                selected = (selected + 1) % options.size();
+            }
+            press = 1.0f;
+            updateMessage();
+        }
+
+        private void updateMessage() {
+            this.setMessage(Component.empty().append(label).append(Component.literal(": ")).append(selectedComponent()));
+        }
+
+        private Component selectedComponent() {
+            return options.isEmpty() ? Component.literal("-") : options.get(selected);
+        }
+
+        String selectedValue() {
+            return options.isEmpty() ? "" : options.get(selected).getString();
+        }
+
+        int selectedIndex() {
+            return selected;
+        }
+
+        void setSelected(int index) {
+            this.selected = options.isEmpty() ? 0 : Math.max(0, Math.min(index, options.size() - 1));
+            updateMessage();
+        }
+
+        @Override
+        protected void paint(GuiGraphics graphics) {
+            MenuPalette p = palette;
+            int x = getX();
+            int y = getY();
+            int w = width;
+            int textY = y + (height - 8) / 2;
+            drawField(graphics, x, y, w, height, Math.max(hover, press), 0.0f);
+
+            int chevronColor = mix(opaque(p.textMuted()), opaque(p.accent()), hover);
+            int cx = x + w - 8;
+            int cy = y + height / 2;
+            drawChevron(graphics, cx, cy - 2, 2, chevronColor);
+            drawChevron(graphics, cx, cy + 2, -2, chevronColor);
+
+            int available = w - TEXT_INSET - CHEVRON_SPACE;
+            Component value = selectedComponent();
+            int labelWidth = font.width(label);
+            int valueWidth = font.width(value);
+            int valueMax = valueWidth;
+            if (labelWidth + 8 + valueWidth > available) {
+                valueMax = Math.max(Math.round(available * 0.6f), available - labelWidth - 8);
+            }
+            int valueRight = x + w - CHEVRON_SPACE;
+            int drawnValue = valueWidth <= valueMax
+                ? valueWidth
+                : font.width(fitTextWithEllipsis(value.getString(), valueMax));
+            boolean hovered = isHovered();
+            drawLabel(graphics, value, valueRight - drawnValue, textY, valueMax,
+                mix(opaque(p.text()), opaque(p.textBright()), hover), false);
+            int labelMax = available - 8 - drawnValue;
+            drawLabel(graphics, label, x + TEXT_INSET, textY, labelMax, opaque(p.textMuted()), false);
+            if (hovered && (valueWidth > valueMax || labelWidth > labelMax)) {
+                pendingTooltip = getMessage();
+            }
+        }
     }
 
     private final class MenuSlider extends AbstractSliderButton {
         private final Component label;
         private final double min;
         private final double max;
+        private float hover;
 
         MenuSlider(int x, int y, int width, int height, Component label, double min, double max, double current) {
             super(x, y, width, height, Component.empty(), normalize(min, max, current));
@@ -141,76 +441,89 @@ public final class MenuScreen extends Screen {
 
         @Override
         protected void applyValue() {
-            // Value is read when a button is dispatched.
         }
 
         double getActualValue() {
             return Mth.lerp(this.value, min, max);
         }
-    }
 
-    private final class MenuDropdown {
-        private final Component label;
-        private final List<Component> options;
-        private int selected;
-        private final Button button;
-
-        MenuDropdown(int x, int y, int width, int height, Component label, List<Component> options, int selected) {
-            this.label = label;
-            this.options = List.copyOf(options);
-            this.selected = this.options.isEmpty() ? 0 : Math.max(0, Math.min(selected, this.options.size() - 1));
-            this.button = Button.builder(Component.empty(), btn -> {
-                if (!this.options.isEmpty()) {
-                    this.selected = (this.selected + 1) % this.options.size();
-                }
-                updateMessage();
-            }).bounds(x, y, width, height).build();
+        void setActualValue(double actual) {
+            this.value = normalize(min, max, actual);
             updateMessage();
         }
 
-        private void updateMessage() {
-            Component selectedText = options.isEmpty() ? Component.literal("-") : options.get(selected);
-            this.button.setMessage(Component.empty().append(label).append(Component.literal(": ")).append(selectedText));
-        }
+        @Override
+        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            if (classic) {
+                super.renderWidget(graphics, mouseX, mouseY, partialTick);
+                return;
+            }
+            MenuPalette p = palette;
+            boolean hot = this.active && (this.isHovered() || keyboardFocused(this));
+            hover = approach(hover, hot ? 1.0f : 0.0f, HOVER_RATE);
+            int x = getX();
+            int y = getY();
+            int w = width;
+            int h = height;
+            drawField(graphics, x, y, w, h, hover, 0.0f);
 
-        String selectedValue() {
-            return options.isEmpty() ? "" : options.get(selected).getString();
-        }
+            float knobX = x + 4.0f + (float) this.value * (w - 8);
+            MenuPainter.box(x, y, w, h)
+                .radius(3.0f)
+                .fill(a(p.accentSoft(), 0.42f + 0.12f * hover), a(p.accentSoft(), 0.22f + 0.1f * hover))
+                .clipX(knobX - x)
+                .draw(graphics);
+            MenuPainter.box(knobX - 1.0f, y + 3, 2.0f, h - 6)
+                .radius(1.0f)
+                .fill(opaque(p.accent()))
+                .glow(a(p.glow(), 0.35f + 0.35f * hover), 4.0f)
+                .draw(graphics);
 
-        Button button() {
-            return button;
+            int textY = y + (h - 8) / 2;
+            String valueText = formatValue(getActualValue());
+            int valueWidth = font.width(valueText);
+            int textColor = mix(opaque(p.text()), opaque(p.textBright()), hover);
+            graphics.drawString(font, valueText, x + w - TEXT_INSET - valueWidth, textY, textColor, false);
+            drawLabel(graphics, label, x + TEXT_INSET, textY, w - TEXT_INSET * 2 - valueWidth - 6, textColor, isHovered());
         }
     }
 
-    private final class MenuCheckbox {
-        private final Component label;
-        private boolean checked;
-        private final Button button;
+    private final class MenuTextField extends EditBox {
+        private float hover;
+        private float focus;
 
-        MenuCheckbox(int x, int y, int width, int height, Component label, boolean checked) {
-            this.label = label;
-            this.checked = checked;
-            this.button = Button.builder(Component.empty(), btn -> {
-                this.checked = !this.checked;
-                updateMessage();
-            }).bounds(x, y, width, height).build();
-            updateMessage();
+        MenuTextField(Font font, int x, int y, int width, int height, Component label) {
+            super(font, x, y, width, height, label);
+            if (!classic) {
+                setTextColor(opaque(palette.text()));
+            }
         }
 
-        private void updateMessage() {
-            this.button.setMessage(
-                Component.empty()
-                    .append(label)
-                    .append(Component.literal(checked ? ": [x]" : ": [ ]"))
-            );
-        }
+        @Override
+        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            if (classic) {
+                super.renderWidget(graphics, mouseX, mouseY, partialTick);
+                return;
+            }
+            if (!isVisible()) {
+                return;
+            }
+            hover = approach(hover, this.isHovered() ? 1.0f : 0.0f, HOVER_RATE);
+            focus = approach(focus, this.isFocused() ? 1.0f : 0.0f, HOVER_RATE);
+            int fullWidth = this.width;
+            drawField(graphics, getX(), getY(), fullWidth, this.height, hover, focus);
 
-        boolean checked() {
-            return checked;
-        }
-
-        Button button() {
-            return button;
+            setBordered(false);
+            this.width = fullWidth - 8;
+            graphics.pose().pushPose();
+            graphics.pose().translate(4.0f, (this.height - 8) / 2, 0.0f);
+            try {
+                super.renderWidget(graphics, mouseX, mouseY, partialTick);
+            } finally {
+                graphics.pose().popPose();
+                this.width = fullWidth;
+                setBordered(true);
+            }
         }
     }
 
@@ -224,9 +537,9 @@ public final class MenuScreen extends Screen {
         private int scrollbarDragOffset;
 
         MenuSelectList(int x, int y, int width, Component label, List<Component> options, int maxRows, boolean multiSelect) {
-            super(x, y, width, Math.max(SELECT_LIST_ROW_HEIGHT, Math.min(maxRows, 12) * SELECT_LIST_ROW_HEIGHT), label);
+            super(x, y, width, Math.max(1, Math.min(maxRows, SELECT_LIST_MAX_ROWS)) * m.selectRowHeight(), label);
             this.options = List.copyOf(options);
-            this.visibleRows = Math.max(1, Math.min(maxRows, 12));
+            this.visibleRows = Math.max(1, Math.min(maxRows, SELECT_LIST_MAX_ROWS));
             this.multiSelect = multiSelect;
             this.scrollOffset = 0;
         }
@@ -235,24 +548,33 @@ public final class MenuScreen extends Screen {
             return Math.max(0, options.size() - visibleRows);
         }
 
+        private int railX() {
+            return getX() + width - (classic ? 4 : 5);
+        }
+
+        private int railInset() {
+            return classic ? 2 : 3;
+        }
+
         private int scrollbarThumbHeight() {
             float ratio = visibleRows / (float) options.size();
-            return Math.max(8, (int) ((height - 4) * ratio));
+            return Math.max(8, (int) ((height - 2 * railInset()) * ratio));
         }
 
         private int scrollbarThumbY(int thumbHeight) {
-            int range = (height - 4) - thumbHeight;
-            return getY() + 2 + (maxScroll() == 0 ? 0 : Math.round(range * (scrollOffset / (float) maxScroll())));
+            int range = (height - 2 * railInset()) - thumbHeight;
+            return getY() + railInset() + (maxScroll() == 0 ? 0 : Math.round(range * (scrollOffset / (float) maxScroll())));
         }
 
         private void setScrollFromThumbTop(int thumbTop, int thumbHeight) {
-            int range = (height - 4) - thumbHeight;
+            int range = (height - 2 * railInset()) - thumbHeight;
             if (range <= 0 || maxScroll() == 0) {
                 scrollOffset = 0;
                 return;
             }
-            int clampedTop = Mth.clamp(thumbTop, getY() + 2, getY() + 2 + range);
-            float ratio = (clampedTop - (getY() + 2)) / (float) range;
+            int top = getY() + railInset();
+            int clampedTop = Mth.clamp(thumbTop, top, top + range);
+            float ratio = (clampedTop - top) / (float) range;
             scrollOffset = Mth.clamp(Math.round(ratio * maxScroll()), 0, maxScroll());
         }
 
@@ -260,6 +582,18 @@ public final class MenuScreen extends Screen {
             List<Integer> out = new ArrayList<>(selectedIndices);
             out.sort(Integer::compareTo);
             return out;
+        }
+
+        void setSelection(List<Integer> indices) {
+            selectedIndices.clear();
+            for (int i : indices) {
+                if (i >= 0 && i < options.size()) {
+                    selectedIndices.add(i);
+                    if (!multiSelect) {
+                        break;
+                    }
+                }
+            }
         }
 
         @Override
@@ -281,29 +615,21 @@ public final class MenuScreen extends Screen {
                 return false;
             }
 
-            if (maxScroll() > 0) {
-                int x = getX();
-                int y = getY();
-                int w = width;
-                int h = height;
-                int railX0 = x + w - 4;
-                int railX1 = x + w - 2;
-                if (mouseX >= railX0 && mouseX <= railX1 && mouseY >= y + 2 && mouseY <= y + h - 2) {
-                    int thumbH = scrollbarThumbHeight();
-                    int thumbY = scrollbarThumbY(thumbH);
-                    draggingScrollbar = true;
-                    if (mouseY >= thumbY && mouseY <= thumbY + thumbH) {
-                        scrollbarDragOffset = (int) mouseY - thumbY;
-                    } else {
-                        scrollbarDragOffset = thumbH / 2;
-                        setScrollFromThumbTop((int) mouseY - scrollbarDragOffset, thumbH);
-                    }
-                    return true;
+            if (maxScroll() > 0 && mouseX >= railX() - 3 && mouseY >= getY() + 2 && mouseY <= getY() + height - 2) {
+                int thumbH = scrollbarThumbHeight();
+                int thumbY = scrollbarThumbY(thumbH);
+                draggingScrollbar = true;
+                if (mouseY >= thumbY && mouseY <= thumbY + thumbH) {
+                    scrollbarDragOffset = (int) mouseY - thumbY;
+                } else {
+                    scrollbarDragOffset = thumbH / 2;
+                    setScrollFromThumbTop((int) mouseY - scrollbarDragOffset, thumbH);
                 }
+                return true;
             }
 
             int localY = (int) mouseY - getY();
-            int row = localY / SELECT_LIST_ROW_HEIGHT;
+            int row = localY / m.selectRowHeight();
             int optionIndex = scrollOffset + row;
             if (row < 0 || row >= visibleRows || optionIndex < 0 || optionIndex >= options.size()) {
                 return false;
@@ -344,58 +670,112 @@ public final class MenuScreen extends Screen {
 
         @Override
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            if (classic && classicArt != null) {
+                renderClassic(graphics, classicArt);
+                return;
+            }
+            MenuPalette p = palette;
             int x = getX();
             int y = getY();
             int w = width;
             int h = height;
+            boolean scrollable = maxScroll() > 0;
 
-            graphics.fill(x, y, x + w, y + h, themed(0xAA1B122D, 0xAA11303E));
-            graphics.fill(x, y, x + w, y + 1, themed(0xFF9DC8FF, 0xFF8EE8FF));
-            graphics.fill(x, y + h - 1, x + w, y + h, themed(0xFF9DC8FF, 0xFF8EE8FF));
-            graphics.fill(x, y, x + 1, y + h, themed(0xFF9DC8FF, 0xFF8EE8FF));
-            graphics.fill(x + w - 1, y, x + w, y + h, themed(0xFF9DC8FF, 0xFF8EE8FF));
+            drawField(graphics, x, y, w, h, this.isHovered() ? 0.6f : 0.0f, 0.0f);
 
-            int textWidth = Math.max(10, w - (maxScroll() > 0 ? 14 : 8));
+            int rowRight = x + w - (scrollable ? SCROLLBAR_SPACE : 2);
+            int textWidth = Math.max(10, rowRight - (x + SELECT_TEXT_X) - 3);
             for (int row = 0; row < visibleRows; row++) {
                 int optionIndex = scrollOffset + row;
-                int rowY = y + row * SELECT_LIST_ROW_HEIGHT;
-                boolean inRange = optionIndex >= 0 && optionIndex < options.size();
-                boolean selected = inRange && selectedIndices.contains(optionIndex);
-                int rowColor = selected
-                    ? themed(0xAA3A2B67, 0xAA245F7E)
-                    : themed(0x5530254A, 0x55304B59);
-                graphics.fill(x + 1, rowY + 1, x + w - 1, rowY + SELECT_LIST_ROW_HEIGHT - 1, rowColor);
-
-                if (inRange) {
-                    String prefix = selected ? (multiSelect ? "[x] " : "> ") : (multiSelect ? "[ ] " : "  ");
-                    String optionText = prefix + options.get(optionIndex).getString();
-                    String fitted = fitTextWithEllipsis(optionText, textWidth);
-                    graphics.drawString(font, fitted, x + 4, rowY + 6, themed(0xFFE2D6FF, 0xFFD2F3FF), false);
+                if (optionIndex < 0 || optionIndex >= options.size()) {
+                    continue;
                 }
+                int rowY = y + row * m.selectRowHeight();
+                boolean selected = selectedIndices.contains(optionIndex);
+                boolean rowHovered = this.isHovered()
+                    && mouseY >= rowY && mouseY < rowY + m.selectRowHeight()
+                    && mouseX < rowRight;
+
+                if (selected) {
+                    MenuPainter.box(x + 2, rowY + 1, rowRight - x - 2, m.selectRowHeight() - 2)
+                        .radius(2.0f)
+                        .fill(a(p.surfaceHi(), 0.8f), a(p.surface(), 0.8f))
+                        .border(a(p.accent(), 0.4f))
+                        .draw(graphics);
+                } else if (rowHovered) {
+                    MenuPainter.box(x + 2, rowY + 1, rowRight - x - 2, m.selectRowHeight() - 2)
+                        .radius(2.0f)
+                        .fill(a(p.surface(), 0.55f))
+                        .draw(graphics);
+                }
+
+                float markY = rowY + m.selectRowHeight() / 2.0f;
+                if (multiSelect) {
+                    MenuPainter.box(x + 5, rowY + 3, 8, 8)
+                        .radius(2.0f)
+                        .fill(a(p.inkDeep(), 0.9f))
+                        .border(selected ? a(p.accent(), 1.0f) : a(p.accentSoft(), 0.75f))
+                        .draw(graphics);
+                    if (selected) {
+                        MenuPainter.diamond(graphics, x + 9.0f, rowY + 7.0f, 3.5f, opaque(p.accent()), a(p.glow(), 0.7f), 3.0f);
+                    }
+                } else if (selected) {
+                    MenuPainter.diamond(graphics, x + 9.0f, markY, 3.5f, opaque(p.accent()), a(p.glow(), 0.7f), 3.0f);
+                }
+
+                String fitted = fitTextWithEllipsis(options.get(optionIndex).getString(), textWidth);
+                int textColor = selected || rowHovered ? opaque(p.textBright()) : opaque(p.text());
+                graphics.drawString(font, fitted, x + SELECT_TEXT_X, rowY + (m.selectRowHeight() - 8) / 2, textColor, false);
             }
 
             if (options.isEmpty()) {
                 String emptyLabel = "(empty)";
-                int emptyColor = themed(0xBFB5D8, 0xA7CFE0);
                 int emptyX = x + (w - font.width(emptyLabel)) / 2;
-                int emptyY = y + (SELECT_LIST_ROW_HEIGHT - font.lineHeight) / 2 + 1;
-                graphics.drawString(font, emptyLabel, emptyX, emptyY, emptyColor, false);
+                int emptyY = y + (m.selectRowHeight() - 8) / 2;
+                graphics.drawString(font, emptyLabel, emptyX, emptyY, opaque(p.textMuted()), false);
             }
 
-            if (maxScroll() > 0) {
-                int railX0 = x + w - 4;
-                int railX1 = x + w - 2;
-                graphics.fill(railX0, y + 2, railX1, y + h - 2, themed(0x77443062, 0x77407086));
-
+            if (scrollable) {
+                int railX = railX();
+                MenuPainter.box(railX, y + 3, 2, h - 6).radius(1.0f).fill(a(p.accentSoft(), 0.3f)).draw(graphics);
                 int thumbH = scrollbarThumbHeight();
                 int thumbY = scrollbarThumbY(thumbH);
-                graphics.fill(railX0, thumbY, railX1, thumbY + thumbH, themed(0xFFC1A2FF, 0xFF9DEBFF));
+                MenuPainter.box(railX, thumbY, 2, thumbH)
+                    .radius(1.0f)
+                    .fill(a(p.accent(), draggingScrollbar ? 1.0f : 0.8f))
+                    .glow(a(p.glow(), draggingScrollbar ? 0.4f : 0.0f), 3.0f)
+                    .draw(graphics);
+            }
+        }
+
+        private void renderClassic(GuiGraphics graphics, ClassicMenuArt art) {
+            int x = getX();
+            int y = getY();
+            int w = width;
+            int rowHeight = m.selectRowHeight();
+            art.drawSelectListFrame(graphics, x, y, w, height);
+
+            int textWidth = Math.max(10, w - (maxScroll() > 0 ? 14 : 8));
+            for (int row = 0; row < visibleRows; row++) {
+                int optionIndex = scrollOffset + row;
+                boolean inRange = optionIndex >= 0 && optionIndex < options.size();
+                boolean selected = inRange && selectedIndices.contains(optionIndex);
+                String text = inRange
+                    ? fitTextWithEllipsis(ClassicMenuArt.selectPrefix(selected, multiSelect) + options.get(optionIndex).getString(), textWidth)
+                    : "";
+                art.drawSelectListRow(graphics, x, y + row * rowHeight, w, rowHeight, text, selected, inRange);
+            }
+            if (options.isEmpty()) {
+                art.drawSelectListEmpty(graphics, x, y, w, rowHeight);
+            }
+            if (maxScroll() > 0) {
+                int thumbH = scrollbarThumbHeight();
+                art.drawSelectListScrollbar(graphics, railX(), y, height, scrollbarThumbY(thumbH), thumbH);
             }
         }
 
         @Override
         protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
-            // Intentionally minimal until accessibility strings are designed for menu widgets.
         }
     }
 
@@ -403,10 +783,30 @@ public final class MenuScreen extends Screen {
         super(menu.title());
         this.menu = menu;
         this.hand = hand;
+        this.palette = MenuPalette.of(menu.theme());
+        this.classic = ManifestationConfig.INSTANCE.classicMenus();
+        this.m = classic ? Metrics.CLASSIC : Metrics.MODERN;
+
+        List<MenuEntry> entries = menu.entries();
+        this.entryStates = new MenuEntryState[entries.size()];
+        List<Integer> shown = new ArrayList<>();
+        for (int i = 0; i < entries.size(); i++) {
+            entryStates[i] = MenuEntryState.initial(entries.get(i));
+            if (menu.layout() != MenuPayload.Layout.RADIAL || entries.get(i).isButton()) {
+                shown.add(i);
+            }
+        }
+        this.layoutIndices = List.copyOf(shown);
+    }
+
+    public UUID sessionToken() {
+        return menu.sessionToken();
     }
 
     @Override
     protected void init() {
+     
+        captureWidgetState();
         this.clearWidgets();
         inputBoxes.clear();
         numericInputBoxes.clear();
@@ -415,30 +815,47 @@ public final class MenuScreen extends Screen {
         selectListBoxes.clear();
         selectListPayloads.clear();
         dropdownBoxes.clear();
-        entryBounds.clear();
+        buttonWidgets.clear();
         radialTruncatedTooltips.clear();
-        effectiveColumns = menu.layout() == MenuPayload.Layout.GRID
-            ? computeEffectiveGridColumns(menu.columns())
-            : 1;
+        if (openedAtMs == 0L) {
+            openedAtMs = Util.getMillis();
+            lastFrameMs = openedAtMs;
+        }
+        if (classic && classicArt == null) {
+            classicArt = new ClassicMenuArt(menu.theme(), this.font);
+        }
 
-        int rowsPerPage = computeRowsPerPage();
-        entriesPerPage = menu.layout() == MenuPayload.Layout.RADIAL
-            ? 8
-            : Math.max(1, rowsPerPage * effectiveColumns);
+        int maxInner = Math.max(GRID_MIN_CELL, this.width - 2 * (m.minPanelMargin() + m.panelPadding()));
+        switch (menu.layout()) {
+            case LIST -> {
+                effectiveColumns = 1;
+                innerWidth = measureListWidth(maxInner);
+                cellWidth = innerWidth;
+            }
+            case GRID -> measureGrid(maxInner);
+            case RADIAL -> effectiveColumns = 1;
+        }
 
         List<MenuEntry> allEntries = entriesForLayout(menu.entries());
-        totalPages = Math.max(1, (allEntries.size() + entriesPerPage - 1) / entriesPerPage);
+        pageBounds = paginate(allEntries);
+        totalPages = Math.max(1, pageBounds.size() - 1);
         currentPage = Mth.clamp(currentPage, 0, totalPages - 1);
 
-        List<MenuEntry> pageEntries = getPageEntries(allEntries);
-        switch (menu.layout()) {
-            case LIST -> layoutList(pageEntries);
-            case GRID -> layoutGrid(pageEntries, effectiveColumns);
-            case RADIAL -> layoutRadial(pageEntries);
+        pageEntries = getPageEntries(allEntries);
+        pageIndices = getPageEntries(layoutIndices);
+        if (menu.layout() == MenuPayload.Layout.RADIAL) {
+            layoutRadialPanel();
+        } else {
+            layoutBoxPanel(allEntries);
+        }
+        fittedTitle = fitTextWithEllipsis(menu.title().getString(), Math.max(24, panelW - 2 * m.panelPadding()));
+
+        for (PositionedEntry placement : placements) {
+            addEntryWidget(pageIndices.get(placement.index()), placement.entry(), placement.bounds());
         }
 
         if (totalPages > 1) {
-            addPageControls(pageEntries);
+            addPageControls();
         }
 
         int expectedWidgets = expectedWidgetCountForPage(pageEntries);
@@ -456,14 +873,14 @@ public final class MenuScreen extends Screen {
         }
     }
 
-    private int expectedWidgetCountForPage(List<MenuEntry> pageEntries) {
+    private int expectedWidgetCountForPage(List<MenuEntry> entriesOnPage) {
         int controls = totalPages > 1 ? 2 : 0;
         if (menu.layout() == MenuPayload.Layout.RADIAL) {
             return controls;
         }
 
         int entryWidgets = 0;
-        for (MenuEntry entry : pageEntries) {
+        for (MenuEntry entry : entriesOnPage) {
             if (!entry.isSection()) {
                 entryWidgets++;
             }
@@ -471,79 +888,193 @@ public final class MenuScreen extends Screen {
         return entryWidgets + controls;
     }
 
-    private void layoutList(List<MenuEntry> entries) {
-        int panelWidth = panelWidthForColumns(1);
-        int panelHeight = panelHeightForContent(contentHeightForLayout(entries, 1), totalPages > 1);
+    private boolean hasTitle() {
+        return !menu.title().getString().isEmpty();
+    }
 
-        int panelX = (this.width - panelWidth) / 2;
-        int panelY = (this.height - panelHeight) / 2;
+    private int headerHeight() {
 
-        for (PositionedEntry placement : computeListPlacements(entries, panelX, panelY)) {
-            addEntryWidget(
-                placement.index,
-                placement.entry,
-                placement.bounds.x,
-                placement.bounds.y,
-                placement.bounds.w
-            );
+        return hasTitle() || classic ? this.font.lineHeight + m.headerGap() : 0;
+    }
+
+    private int titleNeed() {
+        return hasTitle() ? this.font.width(menu.title()) + 16 : 0;
+    }
+
+    private int pagerSpace(boolean paged) {
+        return paged ? m.pagerMargin() + m.pagerHeight() : 0;
+    }
+
+    private int measureListWidth(int maxInner) {
+        if (classic) {
+            return Math.max(CLASSIC_LIST_MIN_WIDTH, Math.min(CLASSIC_LIST_MAX_WIDTH, maxInner));
         }
-    }
-
-    private void layoutGrid(List<MenuEntry> entries, int columns) {
-        int panelWidth = panelWidthForColumns(columns);
-        int panelHeight = panelHeightForContent(contentHeightForLayout(entries, columns), totalPages > 1);
-
-        int panelX = (this.width - panelWidth) / 2;
-        int panelY = (this.height - panelHeight) / 2;
-
-        for (PositionedEntry placement : computeGridPlacements(entries, panelX, panelY, columns)) {
-            addEntryWidget(
-                placement.index,
-                placement.entry,
-                placement.bounds.x,
-                placement.bounds.y,
-                placement.bounds.w
-            );
+        int widest = titleNeed();
+        for (int index : layoutIndices) {
+            widest = Math.max(widest, naturalWidth(index, false));
         }
+        return Mth.clamp(widest, Math.min(LIST_MIN_WIDTH, maxInner), Math.min(LIST_MAX_WIDTH, maxInner));
     }
 
-    private void layoutRadial(List<MenuEntry> entries) {
-        // Radial entries are rendered and hit-tested as wedge sectors rather than widgets.
-    }
-
-    /**
-     * Reworked so panel height calculation shared between layouts.
-     */
-    private int panelHeightForContent(int contentHeight, boolean includePager) {
-        int panelHeight = PANEL_PADDING * 2 + this.font.lineHeight + TITLE_MARGIN + Math.max(BUTTON_HEIGHT, contentHeight);
-        if (includePager) {
-            panelHeight += PAGE_CONTROLS_MARGIN + PAGE_CONTROLS_HEIGHT;
+    private void measureGrid(int maxInner) {
+        if (classic) {
+            int fit = Math.max(1, (maxInner + m.gridGap()) / (CLASSIC_GRID_CELL + m.gridGap()));
+            effectiveColumns = Mth.clamp(menu.columns(), 1, fit);
+            cellWidth = CLASSIC_GRID_CELL;
+            innerWidth = effectiveColumns * CLASSIC_GRID_CELL + (effectiveColumns - 1) * m.gridGap();
+            return;
         }
-        return panelHeight;
-    }
-
-    private int panelWidthForColumns(int columns) {
-        if (columns <= 1) {
-            return listButtonWidth() + PANEL_PADDING * 2;
+        int cellNeed = GRID_MIN_CELL;
+        int rowNeed = titleNeed();
+        int cellEntries = 0;
+        for (int index : layoutIndices) {
+            MenuEntry entry = menu.entries().get(index);
+            if (spansRow(entry)) {
+                rowNeed = Math.max(rowNeed, naturalWidth(index, false));
+            } else {
+                cellNeed = Math.max(cellNeed, naturalWidth(index, true));
+                cellEntries++;
+            }
         }
-        int innerWidth = columns * GRID_BUTTON_WIDTH + (columns - 1) * BUTTON_SPACING;
-        return innerWidth + PANEL_PADDING * 2;
-    }
 
-    private int listButtonWidth() {
-        int availableInnerWidth = this.width - (MIN_PANEL_MARGIN * 2) - (PANEL_PADDING * 2);
-        int clampedMax = Math.max(LIST_BUTTON_MIN_WIDTH, Math.min(LIST_BUTTON_MAX_WIDTH, availableInnerWidth));
-        if (availableInnerWidth <= 0) {
-            return LIST_BUTTON_MIN_WIDTH;
+        int cell = Mth.clamp(cellNeed, Math.min(GRID_MIN_CELL, maxInner), Math.min(GRID_MAX_CELL, maxInner));
+        int fit = Math.max(1, (maxInner + m.gridGap()) / (cell + m.gridGap()));
+        int columns = Mth.clamp(menu.columns(), 1, Math.max(1, Math.min(fit, Math.max(1, cellEntries))));
+        int gridWidth = columns * cell + (columns - 1) * m.gridGap();
+
+        int wanted = Math.min(rowNeed, Math.min(Math.max(gridWidth, LIST_MAX_WIDTH), maxInner));
+        if (wanted > gridWidth) {
+            cell = (wanted - (columns - 1) * m.gridGap() + columns - 1) / columns;
+            gridWidth = columns * cell + (columns - 1) * m.gridGap();
         }
-        return Math.max(120, clampedMax);
+
+        effectiveColumns = columns;
+        cellWidth = cell;
+        innerWidth = gridWidth;
     }
 
-    private int panelWidthForLayout(List<MenuEntry> entries, int columns) {
+    private int naturalWidth(int globalIndex, boolean gridCell) {
+        MenuEntry entry = menu.entries().get(globalIndex);
+        int labelWidth = this.font.width(labelFor(globalIndex));
+        return switch (entry.kind()) {
+            case BUTTON -> labelWidth + (gridCell ? TEXT_INSET * 2 + 4 : LIST_BUTTON_TEXT_X + ACTION_CHEVRON_SPACE + 2);
+            case SECTION -> labelWidth + 40;
+            case INPUT, NUMERIC_INPUT -> Math.max(gridCell ? GRID_INPUT_MIN_CELL : INPUT_MIN_WIDTH, labelWidth + TEXT_INSET * 2 + 8);
+            case SLIDER -> labelWidth + sliderValueWidth(entry) + TEXT_INSET * 2 + 10;
+            case CHECKBOX -> CHECK_TEXT_X + labelWidth + TEXT_INSET;
+            case DROPDOWN -> labelWidth + widest(entry.dropdownOptions()) + TEXT_INSET + 8 + CHEVRON_SPACE;
+            case SELECT_LIST -> widest(entry.selectOptionLabels()) + SELECT_TEXT_X + 3 + SCROLLBAR_SPACE;
+        };
+    }
+
+    private int widest(List<Component> components) {
+        int widest = 0;
+        for (Component component : components) {
+            widest = Math.max(widest, this.font.width(component));
+        }
+        return widest;
+    }
+
+    private int sliderValueWidth(MenuEntry entry) {
+        return Math.max(
+            this.font.width(String.format(java.util.Locale.ROOT, "%.2f", entry.sliderMin())),
+            this.font.width(String.format(java.util.Locale.ROOT, "%.2f", entry.sliderMax()))
+        );
+    }
+
+    private static boolean spansRow(MenuEntry entry) {
+        return entry.isSection() || entry.isSelectList();
+    }
+
+    private int availableContentHeight(boolean paged) {
+        int reserved = 2 * (m.minPanelMargin() + m.panelPadding()) + headerHeight() + pagerSpace(paged);
+        return Math.max(m.rowHeight(), this.height - reserved);
+    }
+
+    private List<Integer> paginate(List<MenuEntry> all) {
+        List<Integer> bounds = new ArrayList<>();
+        bounds.add(0);
+        if (all.isEmpty()) {
+            bounds.add(0);
+            return bounds;
+        }
+
         if (menu.layout() == MenuPayload.Layout.RADIAL) {
-            return Math.max((RADIAL_OUTER_RADIUS * 2) + PANEL_PADDING * 2 + 12, 188);
+            for (int end = RADIAL_PER_PAGE; ; end += RADIAL_PER_PAGE) {
+                bounds.add(Math.min(end, all.size()));
+                if (end >= all.size()) {
+                    break;
+                }
+            }
+            return bounds;
         }
-        return panelWidthForColumns(columns);
+
+        if (contentHeight(all) <= availableContentHeight(false)) {
+            bounds.add(all.size());
+            return bounds;
+        }
+
+        int available = availableContentHeight(true);
+        int start = 0;
+        while (start < all.size()) {
+            int end = start + 1;
+            while (end < all.size() && contentHeight(all.subList(start, end + 1)) <= available) {
+                end++;
+            }
+            bounds.add(end);
+            start = end;
+        }
+        return bounds;
+    }
+
+    private void layoutBoxPanel(List<MenuEntry> allEntries) {
+        int content = 0;
+        for (int page = 0; page < totalPages; page++) {
+            content = Math.max(content, contentHeight(allEntries.subList(pageBounds.get(page), pageBounds.get(page + 1))));
+        }
+
+        panelW = innerWidth + 2 * m.panelPadding();
+        panelH = 2 * m.panelPadding() + headerHeight() + content + pagerSpace(totalPages > 1);
+        panelX = (this.width - panelW) / 2;
+        panelY = (this.height - panelH) / 2;
+        contentTop = panelY + m.panelPadding() + headerHeight();
+        placements = computePlacements(pageEntries, panelX + m.panelPadding(), contentTop);
+        radialGeometry = null;
+    }
+
+    private void layoutRadialPanel() {
+        boolean paged = totalPages > 1;
+        if (classic) {
+            int ringBox = 2 * CLASSIC_RADIAL_OUTER + 12;
+            panelW = Math.max(ringBox + 2 * m.panelPadding(), 188);
+            innerWidth = panelW - 2 * m.panelPadding();
+            panelH = 2 * m.panelPadding() + headerHeight() + ringBox + pagerSpace(paged);
+            panelX = (this.width - panelW) / 2;
+            panelY = (this.height - panelH) / 2;
+            contentTop = panelY + m.panelPadding() + headerHeight();
+            radialGeometry = new RadialGeometry(panelX + panelW / 2, contentTop + ringBox / 2,
+                CLASSIC_RADIAL_OUTER, CLASSIC_RADIAL_INNER);
+            placements = List.of();
+            return;
+        }
+        int availableHeight = availableContentHeight(paged);
+        int availableWidth = this.width - 2 * (m.minPanelMargin() + m.panelPadding());
+        int outer = Mth.clamp(
+            Math.min(availableHeight, availableWidth) / 2 - RADIAL_RING_MARGIN,
+            RADIAL_MIN_OUTER,
+            RADIAL_MAX_OUTER
+        );
+        int inner = Math.round(outer * RADIAL_INNER_RATIO);
+        int ringBox = 2 * (outer + RADIAL_RING_MARGIN);
+
+        innerWidth = Math.max(ringBox, titleNeed());
+        panelW = innerWidth + 2 * m.panelPadding();
+        panelH = 2 * m.panelPadding() + headerHeight() + ringBox + pagerSpace(paged);
+        panelX = (this.width - panelW) / 2;
+        panelY = (this.height - panelH) / 2;
+        contentTop = panelY + m.panelPadding() + headerHeight();
+        radialGeometry = new RadialGeometry(panelX + panelW / 2, contentTop + ringBox / 2, outer, inner);
+        placements = List.of();
     }
 
     private List<MenuEntry> entriesForLayout(List<MenuEntry> source) {
@@ -560,90 +1091,140 @@ public final class MenuScreen extends Screen {
         return out;
     }
 
-    private int rowsFor(int entries, int columns) {
-        return (entries + columns - 1) / columns;
-    }
-
-    private int computeRowsPerPage() {
-        int reserved = PANEL_PADDING * 2 + this.font.lineHeight + TITLE_MARGIN + PAGE_CONTROLS_MARGIN + PAGE_CONTROLS_HEIGHT;
-        int available = this.height - reserved - (MIN_PANEL_MARGIN * 2);
-        int rowUnit = BUTTON_HEIGHT + BUTTON_SPACING;
-        return Math.max(1, (available + BUTTON_SPACING) / rowUnit);
-    }
-
-    private int computeEffectiveGridColumns(int requestedColumns) {
-        int availableInnerWidth = this.width - (MIN_PANEL_MARGIN * 2) - (PANEL_PADDING * 2);
-        int maxColumns = Math.max(1, (availableInnerWidth + BUTTON_SPACING) / (GRID_BUTTON_WIDTH + BUTTON_SPACING));
-        return Mth.clamp(requestedColumns, 1, maxColumns);
-    }
-
-    private List<MenuEntry> getPageEntries(List<MenuEntry> allEntries) {
-        if (allEntries.isEmpty()) {
+    private <T> List<T> getPageEntries(List<T> allEntries) {
+        if (allEntries.isEmpty() || currentPage + 1 >= pageBounds.size()) {
             return List.of();
         }
-
-        int start = currentPage * entriesPerPage;
-        if (start >= allEntries.size()) {
-            return List.of();
-        }
-
-        int end = Math.min(allEntries.size(), start + entriesPerPage);
+        int start = Math.min(pageBounds.get(currentPage), allEntries.size());
+        int end = Math.min(pageBounds.get(currentPage + 1), allEntries.size());
         return allEntries.subList(start, end);
     }
 
-    private void addPageControls(List<MenuEntry> visibleEntries) {
-        int columns = menu.layout() == MenuPayload.Layout.GRID ? effectiveColumns : 1;
-        int panelWidth = panelWidthForLayout(visibleEntries, columns);
-        int panelHeight = panelHeightForContent(contentHeightForLayout(visibleEntries, columns), true);
-        int panelX = (this.width - panelWidth) / 2;
-        int panelY = (this.height - panelHeight) / 2;
+    private int gapBefore(MenuEntry entry) {
+        return m.rowSpacing() + (entry.isSection() ? m.sectionExtraGap() : 0);
+    }
 
-        int navY = panelY + panelHeight - PANEL_PADDING - PAGE_CONTROLS_HEIGHT;
-        int leftX = panelX + PANEL_PADDING;
-        int rightX = panelX + panelWidth - PANEL_PADDING - PAGE_BUTTON_WIDTH;
+    private List<PositionedEntry> computePlacements(List<MenuEntry> entries, int left, int top) {
+        List<PositionedEntry> out = new ArrayList<>(entries.size());
+        int y = top;
+        boolean first = true;
 
-        Button prev = Button.builder(Component.literal("<"), btn -> {
-                    currentPage = Math.max(0, currentPage - 1);
-                    this.init();
-                })
-                .bounds(leftX, navY, PAGE_BUTTON_WIDTH, PAGE_CONTROLS_HEIGHT)
-                .build();
+        if (menu.layout() == MenuPayload.Layout.GRID) {
+            int col = 0;
+            for (int i = 0; i < entries.size(); i++) {
+                MenuEntry entry = entries.get(i);
+                if (spansRow(entry)) {
+                    if (col > 0) {
+                        y += m.rowHeight();
+                        col = 0;
+                    }
+                    if (!first) {
+                        y += gapBefore(entry);
+                    }
+                    out.add(new PositionedEntry(i, entry, new EntryBounds(left, y, innerWidth, entryHeight(entry))));
+                    y += entryHeight(entry);
+                    first = false;
+                    continue;
+                }
+
+                if (col == 0 && !first) {
+                    y += m.rowSpacing();
+                }
+                int x = left + col * (cellWidth + m.gridGap());
+                out.add(new PositionedEntry(i, entry, new EntryBounds(x, y, cellWidth, m.rowHeight())));
+                first = false;
+                col++;
+                if (col >= effectiveColumns) {
+                    col = 0;
+                    y += m.rowHeight();
+                }
+            }
+            return out;
+        }
+
+        for (int i = 0; i < entries.size(); i++) {
+            MenuEntry entry = entries.get(i);
+            if (!first) {
+                y += gapBefore(entry);
+            }
+            out.add(new PositionedEntry(i, entry, new EntryBounds(left, y, innerWidth, entryHeight(entry))));
+            y += entryHeight(entry);
+            first = false;
+        }
+        return out;
+    }
+
+    private int contentHeight(List<MenuEntry> entries) {
+        int bottom = 0;
+        for (PositionedEntry placement : computePlacements(entries, 0, 0)) {
+            bottom = Math.max(bottom, placement.bounds().y() + placement.bounds().h());
+        }
+        return Math.max(m.rowHeight(), bottom);
+    }
+
+    private int entryHeight(MenuEntry entry) {
+        if (entry.isSection()) {
+            return m.sectionHeight();
+        }
+        if (entry.isSelectList()) {
+            return Math.max(1, Math.min(entry.selectMaxRows(), SELECT_LIST_MAX_ROWS)) * m.selectRowHeight();
+        }
+        return m.rowHeight();
+    }
+
+    private void addPageControls() {
+        int navY = panelY + panelH - m.panelPadding() - m.pagerHeight();
+        int leftX = panelX + m.panelPadding();
+        int rightX = panelX + panelW - m.panelPadding() - m.pagerButtonWidth();
+        if (menu.layout() == MenuPayload.Layout.RADIAL && !classic) {
+            int centerX = panelX + panelW / 2;
+            int half = pageIndicatorWidth() / 2 + 10;
+            leftX = centerX - half - m.pagerButtonWidth();
+            rightX = centerX + half;
+        }
+
+        PagerButton prev = new PagerButton(leftX, navY, m.pagerButtonWidth(), m.pagerHeight(),
+            classic ? Component.literal("<") : Component.translatable("spectatorMenu.previous_page"), btn -> {
+                currentPage = Math.max(0, currentPage - 1);
+                this.init();
+            }, -1);
         prev.active = currentPage > 0;
         this.addRenderableWidget(prev);
 
-        Button next = Button.builder(Component.literal(">"), btn -> {
-                    currentPage = Math.min(totalPages - 1, currentPage + 1);
-                    this.init();
-                })
-                .bounds(rightX, navY, PAGE_BUTTON_WIDTH, PAGE_CONTROLS_HEIGHT)
-                .build();
+        PagerButton next = new PagerButton(rightX, navY, m.pagerButtonWidth(), m.pagerHeight(),
+            classic ? Component.literal(">") : Component.translatable("spectatorMenu.next_page"), btn -> {
+                currentPage = Math.min(totalPages - 1, currentPage + 1);
+                this.init();
+            }, 1);
         next.active = currentPage < totalPages - 1;
         this.addRenderableWidget(next);
     }
 
-    private void addEntryWidget(int index, MenuEntry entry, int x, int y, int width) {
+    private void addEntryWidget(int index, MenuEntry entry, EntryBounds bounds) {
         if (entry.isSection()) {
             return;
         }
 
-        entryBounds.put(index, new EntryBounds(x, y, width, entryHeight(entry)));
+        int x = bounds.x();
+        int y = bounds.y();
+        int width = bounds.w();
+        MenuEntryState state = entryStates[index];
 
         if (entry.isInput()) {
-            EditBox box = new EditBox(this.font, x, y, width, BUTTON_HEIGHT, entry.label());
-            box.setHint(entry.label());
+            EditBox box = new MenuTextField(this.font, x, y, width, m.rowHeight(), entry.label());
+            box.setHint(hint(entry.label()));
             box.setMaxLength(MAX_INPUT_STRING_CHARS);
+            box.setValue(state.text());
             inputBoxes.put(index, box);
             this.addRenderableWidget(box);
             return;
         }
 
         if (entry.isNumericInput()) {
-            EditBox box = new EditBox(this.font, x, y, width, BUTTON_HEIGHT, entry.label());
-            box.setHint(entry.label());
+            EditBox box = new MenuTextField(this.font, x, y, width, m.rowHeight(), entry.label());
+            box.setHint(hint(entry.label()));
             box.setFilter(MenuScreen::isPotentialNumericText);
-            if (entry.numericHasCurrent()) {
-                box.setValue(formatValue(entry.numericCurrent()));
-            }
+            box.setValue(state.text());
             numericInputBoxes.put(index, box);
             this.addRenderableWidget(box);
             return;
@@ -654,11 +1235,11 @@ public final class MenuScreen extends Screen {
                 x,
                 y,
                 width,
-                BUTTON_HEIGHT,
+                m.rowHeight(),
                 entry.label(),
                 entry.sliderMin(),
                 entry.sliderMax(),
-                entry.sliderCurrent()
+                state.number()
             );
             sliderBoxes.put(index, slider);
             this.addRenderableWidget(slider);
@@ -666,16 +1247,9 @@ public final class MenuScreen extends Screen {
         }
 
         if (entry.isCheckbox()) {
-            MenuCheckbox checkbox = new MenuCheckbox(
-                x,
-                y,
-                width,
-                BUTTON_HEIGHT,
-                entry.label(),
-                entry.checkboxChecked()
-            );
+            MenuCheckbox checkbox = new MenuCheckbox(x, y, width, m.rowHeight(), entry.label(), state.checked());
             checkboxBoxes.put(index, checkbox);
-            this.addRenderableWidget(checkbox.button());
+            this.addRenderableWidget(checkbox);
             return;
         }
 
@@ -689,6 +1263,7 @@ public final class MenuScreen extends Screen {
                 entry.selectMaxRows(),
                 entry.selectMulti()
             );
+            selectList.setSelection(state.selection());
             selectListBoxes.put(index, selectList);
             selectListPayloads.put(index, entry.selectOptions());
             this.addRenderableWidget(selectList);
@@ -700,40 +1275,136 @@ public final class MenuScreen extends Screen {
                 x,
                 y,
                 width,
-                BUTTON_HEIGHT,
+                m.rowHeight(),
                 entry.label(),
                 entry.dropdownOptions(),
-                entry.dropdownSelected()
+                state.index()
             );
             dropdownBoxes.put(index, dropdown);
-            this.addRenderableWidget(dropdown.button());
+            this.addRenderableWidget(dropdown);
             return;
         }
 
-        final MenuEntry captured = entry;
-        Component buttonLabel = entry.label();
         if (menu.layout() == MenuPayload.Layout.RADIAL) {
             return;
         }
-        this.addRenderableWidget(
-                Button.builder(buttonLabel, btn -> selectEntry(captured))
-                        .bounds(x, y, width, BUTTON_HEIGHT)
-                        .build()
+        final MenuEntry captured = entry;
+        Button button = new ActionButton(
+            x,
+            y,
+            width,
+            m.rowHeight(),
+            labelFor(index),
+            btn -> selectEntry(captured),
+            menu.layout() == MenuPayload.Layout.LIST
         );
+        buttonWidgets.put(index, button);
+        this.addRenderableWidget(button);
     }
 
-    private Component fittedRadialLabel(Component label, int width) {
-        int maxTextWidth = Math.max(24, width - 14);
-        String raw = label.getString();
-        if (this.font.width(raw) <= maxTextWidth) {
+    private Component hint(Component label) {
+        if (classic) {
             return label;
         }
+        return label.copy().withStyle(style -> style.withColor(TextColor.fromRgb(palette.textMuted())));
+    }
 
-        String ellipsis = "...";
-        int ellipsisWidth = this.font.width(ellipsis);
-        int allowed = Math.max(8, maxTextWidth - ellipsisWidth);
-        String clipped = this.font.plainSubstrByWidth(raw, allowed);
-        return Component.literal(clipped + ellipsis);
+    private Component labelFor(int globalIndex) {
+        MenuEntry entry = menu.entries().get(globalIndex);
+        if (entry.isButton() || entry.isSection()) {
+            return entryStates[globalIndex].label();
+        }
+        return entry.label();
+    }
+
+    private void captureWidgetState() {
+        inputBoxes.forEach((index, box) ->
+            entryStates[index] = MenuEntryState.text(MenuEntry.Kind.INPUT, box.getValue()));
+        numericInputBoxes.forEach((index, box) ->
+            entryStates[index] = MenuEntryState.text(MenuEntry.Kind.NUMERIC_INPUT, box.getValue()));
+        sliderBoxes.forEach((index, slider) ->
+            entryStates[index] = MenuEntryState.slider(slider.getActualValue()));
+        checkboxBoxes.forEach((index, checkbox) ->
+            entryStates[index] = MenuEntryState.checkbox(checkbox.checked()));
+        selectListBoxes.forEach((index, list) ->
+            entryStates[index] = MenuEntryState.selectList(list.selectedSorted()));
+        dropdownBoxes.forEach((index, dropdown) ->
+            entryStates[index] = MenuEntryState.dropdown(dropdown.selectedIndex()));
+    }
+
+    private Map<Integer, MenuEntryState> inputStateSnapshot() {
+        Map<Integer, MenuEntryState> out = new LinkedHashMap<>();
+        for (int i = 0; i < entryStates.length; i++) {
+            MenuEntry entry = menu.entries().get(i);
+            if (!entry.isButton() && !entry.isSection()) {
+                out.put(i, entryStates[i]);
+            }
+        }
+        return out;
+    }
+
+    public void applyStateUpdates(Map<Integer, MenuEntryState> updates) {
+        captureWidgetState();
+        for (Map.Entry<Integer, MenuEntryState> update : updates.entrySet()) {
+            int index = update.getKey();
+            if (index < 0 || index >= entryStates.length) {
+                continue;
+            }
+            MenuEntry entry = menu.entries().get(index);
+            if (update.getValue().kind() != entry.kind()) {
+                continue;
+            }
+            MenuEntryState state = update.getValue().sanitizedFor(entry);
+            entryStates[index] = state;
+
+            switch (entry.kind()) {
+                case INPUT -> {
+                    EditBox box = inputBoxes.get(index);
+                    if (box != null) {
+                        box.setValue(state.text());
+                    }
+                }
+                case NUMERIC_INPUT -> {
+                    EditBox box = numericInputBoxes.get(index);
+                    if (box != null) {
+                        box.setValue(state.text());
+                    }
+                }
+                case SLIDER -> {
+                    MenuSlider slider = sliderBoxes.get(index);
+                    if (slider != null) {
+                        slider.setActualValue(state.number());
+                    }
+                }
+                case CHECKBOX -> {
+                    MenuCheckbox checkbox = checkboxBoxes.get(index);
+                    if (checkbox != null) {
+                        checkbox.setChecked(state.checked());
+                    }
+                }
+                case SELECT_LIST -> {
+                    MenuSelectList list = selectListBoxes.get(index);
+                    if (list != null) {
+                        list.setSelection(state.selection());
+                    }
+                }
+                case DROPDOWN -> {
+                    MenuDropdown dropdown = dropdownBoxes.get(index);
+                    if (dropdown != null) {
+                        dropdown.setSelected(state.index());
+                    }
+                }
+                case BUTTON -> {
+                    Button button = buttonWidgets.get(index);
+                    if (button != null) {
+                        button.setMessage(state.label());
+                    }
+                }
+                case SECTION -> {
+        
+                }
+            }
+        }
     }
 
     private void selectEntry(MenuEntry entry) {
@@ -742,13 +1413,25 @@ public final class MenuScreen extends Screen {
         }
 
         spawnClickFlare();
+        captureWidgetState();
+        List<MenuActionSender.InputDatum> inputs = collectInputValues();
+        Map<Integer, MenuEntryState> states = inputStateSnapshot();
 
-        // Clear first in case dispatch re-enters the screen loop.
+        if (entry.keepOpen()) {
+         
+            MenuActionSender.send(entry, menu.sessionToken(), inputs, states);
+            return;
+        }
+
         ActiveMenuState.get().clear();
-        MenuActionSender.send(entry, menu.sessionToken(), collectInputValues());
+        MenuActionSender.send(entry, menu.sessionToken(), inputs, states);
         if (this.minecraft != null) {
             closeAfterSelection = true;
-            this.minecraft.setScreen(null);
+            if (classic) {
+                this.minecraft.setScreen(null);
+            } else {
+                startDismiss();
+            }
         }
     }
 
@@ -862,7 +1545,6 @@ public final class MenuScreen extends Screen {
         double py = this.minecraft.player.getY() + 1.2;
         double pz = this.minecraft.player.getZ();
 
-        // TODO: Not sure I like this now, maybe hex casting particles instead?
         for (int i = 0; i < 6; i++) {
             double vx = (this.minecraft.level.random.nextDouble() - 0.5) * 0.06;
             double vy = 0.01 + this.minecraft.level.random.nextDouble() * 0.04;
@@ -873,13 +1555,56 @@ public final class MenuScreen extends Screen {
 
     @Override
     public void onClose() {
-        // Manual dismisses suppress immediate reopen from repeating casts.
+        if (dismissing()) {
+            return;
+        }
+
         if (closeAfterSelection) {
             ActiveMenuState.get().clear();
         } else {
             ActiveMenuState.get().clearAndSuppressReopen(menu);
         }
-        super.onClose();
+        if (classic) {
+            super.onClose();
+            return;
+        }
+        startDismiss();
+    }
+
+    private void startDismiss() {
+        if (dismissAtMs < 0L) {
+            dismissAtMs = Util.getMillis();
+            this.setFocused(null);
+        }
+    }
+
+    private boolean dismissing() {
+        return dismissAtMs >= 0L;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return dismissing() || super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        return dismissing() || super.charTyped(codePoint, modifiers);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        return dismissing() || super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        return dismissing() || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        return dismissing() || super.mouseScrolled(mouseX, mouseY, delta);
     }
 
     @Override
@@ -897,92 +1622,340 @@ public final class MenuScreen extends Screen {
     public void tick() {
         super.tick();
         animTick++;
+        inputBoxes.values().forEach(EditBox::tick);
+        numericInputBoxes.values().forEach(EditBox::tick);
+
+        if (dismissing() && Util.getMillis() - dismissAtMs >= (long) (DISMISS_SECONDS * 1000.0f)
+            && this.minecraft != null && this.minecraft.screen == this) {
+            this.minecraft.setScreen(null);
+        }
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (classic && classicArt != null) {
+            renderClassic(graphics, classicArt, mouseX, mouseY, partialTick);
+            return;
+        }
+        long now = Util.getMillis();
+        frameDelta = Mth.clamp((now - lastFrameMs) / 1000.0f, 0.0f, 0.1f);
+        lastFrameMs = now;
+        float elapsed = (now - openedAtMs) / 1000.0f;
+        float backdrop = phase(elapsed, 0.0f, SUMMON_BACKDROP_SECONDS);
+        float circle = phase(elapsed, 0.0f, SUMMON_CIRCLE_SECONDS);
+        float panel = phase(elapsed, SUMMON_PANEL_DELAY, SUMMON_PANEL_SECONDS);
+        float content = phase(elapsed, SUMMON_CONTENT_DELAY, SUMMON_CONTENT_SECONDS);
+        if (dismissing()) {
+            float remaining = 1.0f - Mth.clamp((now - dismissAtMs) / (DISMISS_SECONDS * 1000.0f), 0.0f, 1.0f);
+            backdrop = Math.min(backdrop, remaining);
+            circle = Math.min(circle, remaining);
+            panel = Math.min(panel, remaining);
+            content = Math.min(content, Mth.clamp(remaining * 2.0f - 1.0f, 0.0f, 1.0f));
+        }
+        MenuPainter.setTime(elapsed);
+        pendingTooltip = null;
+
+        graphics.setColor(1.0f, 1.0f, 1.0f, backdrop);
         this.renderBackground(graphics);
+        graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-        // Recompute bounds here because the screen can resize after init().
-        List<MenuEntry> entries = getPageEntries(entriesForLayout(menu.entries()));
-        int columns = menu.layout() == MenuPayload.Layout.GRID ? effectiveColumns : 1;
-        int panelWidth = panelWidthForLayout(entries, columns);
-        int panelHeight = panelHeightForContent(contentHeightForLayout(entries, columns), totalPages > 1);
-
-        int panelX = (this.width - panelWidth) / 2;
-        int panelY = (this.height - panelHeight) / 2;
-
-        float pulse = (Mth.sin((animTick + partialTick) / 10.0f) + 1.0f) * 0.5f;
-        float introProgress = Mth.clamp((animTick + partialTick) / INTRO_TRACE_TICKS, 0.0f, 1.0f);
-
-        drawArcanePanel(graphics, panelX, panelY, panelWidth, panelHeight, pulse);
-        drawOpeningTrace(graphics, panelX, panelY, panelWidth, panelHeight, introProgress, pulse);
-        drawLivingGlyphPerimeter(graphics, panelX, panelY, panelWidth, panelHeight, pulse);
-        if (menu.layout() == MenuPayload.Layout.RADIAL) {
-            drawRadialSectors(graphics, panelX, panelY, panelWidth, entries, mouseX, mouseY, pulse);
+        RadialGeometry geometry = radialGeometry;
+        if (geometry != null) {
+            MenuPainter.sigil(graphics, geometry.centerX(), geometry.centerY(),
+                geometry.outerRadius() + RADIAL_SIGIL_GAP, circle, 0.0f, palette);
+            drawRadial(graphics, mouseX, mouseY, panel);
         } else {
-            drawEntryBackplates(graphics, panelX, panelY, entries, columns);
-            drawSectionLabels(graphics, panelX, panelY, entries, columns);
-            drawRuneLinks(graphics, panelX, panelY, entries, columns, pulse);
-            drawHoverShimmer(graphics, mouseX, mouseY, pulse);
-            if (entries.isEmpty()) {
-                drawEmptyEntriesHint(graphics, panelX, panelY, panelWidth, panelHeight);
+            float halfW = panelW / 2.0f;
+            float halfH = panelH / 2.0f;
+   
+            float radius = Math.min(
+                Math.min(
+                    (float) Math.sqrt(halfW * halfW + halfH * halfH) + SIGIL_CLEARANCE,
+                    Math.max(halfW, halfH) + SIGIL_MAX_OVERHANG
+                ),
+                Math.max(SIGIL_MIN_RADIUS, Math.min(this.width, this.height) / 2.0f - SIGIL_SCREEN_MARGIN)
+            );
+            MenuPainter.sigil(graphics, panelX + halfW, panelY + halfH, radius, circle, 1.0f, palette);
+            drawPanel(graphics, elapsed, panel);
+        }
+
+        graphics.setColor(1.0f, 1.0f, 1.0f, content);
+        if (geometry == null) {
+            drawSections(graphics);
+            if (pageEntries.isEmpty()) {
+                drawEmptyEntriesHint(graphics, panelX + panelW / 2, contentTop + m.rowHeight() / 2);
             }
         }
-        drawSigils(graphics, panelX, panelY, panelWidth, panelHeight, pulse);
-
-        String titleText = revealText(menu.title().getString(), animTick, 2);
-        Component title = Component.literal(titleText);
-        int titleWidth = this.font.width(titleText);
-        int titleY = panelY + PANEL_PADDING;
-        int titleX = panelX + (panelWidth - titleWidth) / 2;
-
-        int dividerY = titleY + this.font.lineHeight + 3;
-        int glowAlpha = 38 + (int) (30 * pulse);
-        int dividerGlow = (glowAlpha << 24) | themed(0xA06BFF, 0x6FC8FF);
-        graphics.fill(panelX + PANEL_PADDING + 8, dividerY, panelX + panelWidth - PANEL_PADDING - 8, dividerY + 1, dividerGlow);
-        graphics.fill(panelX + panelWidth / 2 - 1, dividerY - 2, panelX + panelWidth / 2 + 2, dividerY + 3, themed(0xCCBDA1FF, 0xCCAEF2FF));
-
-        graphics.drawString(
-                this.font,
-                title,
-                titleX,
-                titleY,
-                themed(0xFFEBDFFF, 0xFFDFF5FF),
-                true
-        );
-
+        drawTitle(graphics, elapsed, panel);
         if (totalPages > 1) {
-            String label = revealText("Page " + (currentPage + 1) + "/" + totalPages, animTick, 14);
-            int navY = panelY + panelHeight - PANEL_PADDING - PAGE_CONTROLS_HEIGHT;
-            int labelWidth = this.font.width(label);
-            int labelX = panelX + (panelWidth - labelWidth) / 2;
-            graphics.drawString(this.font, label, labelX, navY + 6, themed(0xE7D7FF, 0xD9F4FF), false);
+            drawPageIndicator(graphics);
         }
+        super.render(graphics, mouseX, mouseY, partialTick);
+        graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-        if (introProgress < 1.0f) {
-            int veilAlpha = (int) (88 * (1.0f - introProgress));
-            int veil = (veilAlpha << 24) | themed(0x1E1034, 0x0E2A3B);
-            graphics.fill(panelX + 2, panelY + 2, panelX + panelWidth - 2, panelY + panelHeight - 2, veil);
+        if (dismissing()) {
+            return;
         }
+        if (pendingTooltip != null) {
+            graphics.renderTooltip(this.font, pendingTooltip, mouseX, mouseY);
+        } else {
+            renderRadialLabelTooltip(graphics, mouseX, mouseY);
+        }
+    }
+
+    private static float phase(float elapsed, float delay, float duration) {
+        return easeOut(Mth.clamp((elapsed - delay) / duration, 0.0f, 1.0f));
+    }
+
+    private void renderClassic(GuiGraphics graphics, ClassicMenuArt art, int mouseX, int mouseY, float partialTick) {
+        art.beginFrame(animTick, this.width, this.height);
+        this.renderBackground(graphics);
+
+        float pulse = (Mth.sin((animTick + partialTick) / 10.0f) + 1.0f) * 0.5f;
+        float intro = Mth.clamp((animTick + partialTick) / ClassicMenuArt.INTRO_TRACE_TICKS, 0.0f, 1.0f);
+
+        art.drawArcanePanel(graphics, panelX, panelY, panelW, panelH, pulse);
+        art.drawOpeningTrace(graphics, panelX, panelY, panelW, panelH, intro, pulse);
+        art.drawLivingGlyphPerimeter(graphics, panelX, panelY, panelW, panelH, pulse);
+
+        RadialGeometry geometry = radialGeometry;
+        if (geometry != null) {
+            radialTruncatedTooltips.clear();
+            int count = pageEntries.size();
+            int maxTextWidth = count == 0 ? 0 : Math.max(36, sectorLabelWidth(geometry, count));
+            List<Component> labels = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                Component full = i < pageIndices.size() ? labelFor(pageIndices.get(i)) : pageEntries.get(i).label();
+                Component fitted = fittedRadialLabel(full, maxTextWidth);
+                if (!fitted.getString().equals(full.getString())) {
+                    radialTruncatedTooltips.put(i, full);
+                }
+                labels.add(fitted);
+            }
+            art.drawRadialSectors(graphics, geometry.centerX(), geometry.centerY(), geometry.outerRadius(),
+                geometry.innerRadius(), labels, radialIndexAt(mouseX, mouseY), pulse, currentPage, totalPages);
+        } else {
+            List<ClassicMenuArt.Slot> slots = new ArrayList<>(placements.size());
+            for (PositionedEntry placement : placements) {
+                EntryBounds b = placement.bounds();
+                slots.add(new ClassicMenuArt.Slot(placement.entry(), labelFor(pageIndices.get(placement.index())),
+                    b.x(), b.y(), b.w(), b.h()));
+            }
+            art.drawEntryBackplates(graphics, slots);
+            art.drawSectionLabels(graphics, slots);
+            art.drawRuneLinks(graphics, slots, pulse);
+            art.drawHoverShimmer(graphics, slots, mouseX, mouseY, pulse);
+            if (pageEntries.isEmpty()) {
+                art.drawEmptyEntriesHint(graphics, panelX, panelY, panelW, panelH);
+            }
+        }
+        art.drawSigils(graphics, panelX, panelY, panelW, panelH, pulse);
+        art.drawTitle(graphics, menu.title().getString(), panelX, panelY, panelW, m.panelPadding(), pulse);
+        if (totalPages > 1) {
+            art.drawPageLabel(graphics, currentPage, totalPages, panelX, panelW,
+                panelY + panelH - m.panelPadding() - m.pagerHeight());
+        }
+        art.drawIntroVeil(graphics, panelX, panelY, panelW, panelH, intro);
 
         super.render(graphics, mouseX, mouseY, partialTick);
         renderRadialLabelTooltip(graphics, mouseX, mouseY);
+    }
+
+    private static float easeOut(float t) {
+        float inv = 1.0f - t;
+        return 1.0f - inv * inv * inv;
+    }
+
+    private void drawPanel(GuiGraphics graphics, float elapsed, float appear) {
+        MenuPalette p = palette;
+        float breath = 0.5f + 0.5f * Mth.sin(elapsed * 1.6f);
+        float dissolve = 1.0f - appear;
+
+        MenuPainter.box(panelX, panelY + 2, panelW, panelH)
+            .radius(7.0f)
+            .fill(a(0x000000, 0.35f))
+            .glow(a(0x000000, 0.38f), 14.0f)
+            .dissolve(dissolve)
+            .draw(graphics);
+        MenuPainter.box(panelX, panelY, panelW, panelH)
+            .radius(6.0f)
+            .fill(a(p.ink(), 0.93f), a(p.inkDeep(), 0.95f))
+            .border(a(p.accentSoft(), 0.95f))
+            .glow(a(p.glow(), 0.12f + 0.05f * breath), 8.0f)
+            .aether(0.09f)
+            .innerLight(0.06f)
+            .topHighlight(0.9f)
+            .glint(0.45f)
+            .dissolve(dissolve)
+            .draw(graphics);
+
+        float gem = Mth.clamp((appear - 0.6f) / 0.4f, 0.0f, 1.0f);
+        if (gem > 0.0f) {
+            float left = panelX + CORNER_GEM_INSET;
+            float right = panelX + panelW - CORNER_GEM_INSET;
+            float top = panelY + CORNER_GEM_INSET;
+            float bottom = panelY + panelH - CORNER_GEM_INSET;
+            int color = a(p.accent(), gem);
+            int glow = a(p.glow(), 0.6f * gem);
+            MenuPainter.diamond(graphics, left, top, 4.0f, color, glow, 4.0f);
+            MenuPainter.diamond(graphics, right, top, 4.0f, color, glow, 4.0f);
+            MenuPainter.diamond(graphics, left, bottom, 4.0f, color, glow, 4.0f);
+            MenuPainter.diamond(graphics, right, bottom, 4.0f, color, glow, 4.0f);
+        }
+    }
+
+    private void drawTitle(GuiGraphics graphics, float elapsed, float appear) {
+        if (!hasTitle()) {
+            return;
+        }
+        MenuPalette p = palette;
+        float reveal = Mth.clamp((elapsed - SUMMON_CONTENT_DELAY) / TITLE_REVEAL_SECONDS, 0.0f, 1.0f);
+        String shown = fittedTitle.substring(0, (int) Math.ceil(fittedTitle.length() * reveal));
+        int titleWidth = this.font.width(fittedTitle);
+        int titleX = panelX + (panelW - titleWidth) / 2;
+        int titleY = panelY + m.panelPadding();
+
+        if (menu.layout() == MenuPayload.Layout.RADIAL) {
+            
+            MenuPainter.box(titleX - 9, titleY - 4, titleWidth + 18, 16)
+                .radius(8.0f)
+                .fill(a(p.ink(), 0.9f), a(p.inkDeep(), 0.92f))
+                .border(a(p.accentSoft(), 0.9f))
+                .glow(a(p.glow(), 0.14f), 6.0f)
+                .topHighlight(0.9f)
+                .dissolve(1.0f - appear)
+                .draw(graphics);
+        } else {
+            int dividerY = titleY + this.font.lineHeight + 3;
+            MenuPainter.box(panelX + m.panelPadding(), dividerY, panelW - 2 * m.panelPadding(), 1)
+                .fill(a(p.accentSoft(), 0.9f))
+                .fade(0.45f, 0.45f)
+                .draw(graphics);
+            MenuPainter.diamond(graphics, panelX + panelW / 2.0f, dividerY + 0.5f, 3.5f,
+                opaque(p.accent()), a(p.glow(), 0.7f), 4.0f);
+        }
+
+        graphics.drawString(this.font, shown, titleX, titleY, opaque(p.text()), false);
+    }
+
+    private void drawSections(GuiGraphics graphics) {
+        MenuPalette p = palette;
+        for (PositionedEntry placement : placements) {
+            if (!placement.entry().isSection()) {
+                continue;
+            }
+            EntryBounds b = placement.bounds();
+            Component label = labelFor(pageIndices.get(placement.index()));
+            int textY = b.y() + (b.h() - 8) / 2;
+            MenuPainter.diamond(graphics, b.x() + 3.5f, textY + 3.5f, 3.0f, opaque(p.accentSoft()), 0, 0.0f);
+
+            int textX = b.x() + 10;
+            int drawn = drawLabel(graphics, label, textX, textY, b.w() - 10 - 12, opaque(p.accent()), false);
+            int lineStart = textX + drawn + 6;
+            int lineEnd = b.x() + b.w();
+            if (lineEnd - lineStart > 4) {
+                MenuPainter.box(lineStart, textY + 3, lineEnd - lineStart, 1)
+                    .fill(a(p.accentSoft(), 0.8f))
+                    .fade(0.0f, 0.9f)
+                    .draw(graphics);
+            }
+        }
+    }
+
+    private String pageLabel() {
+        return (currentPage + 1) + " / " + totalPages;
+    }
+
+    private int pageIndicatorWidth() {
+        if (totalPages > PAGER_MAX_DOTS) {
+            return this.font.width(pageLabel());
+        }
+        return (totalPages - 1) * (PAGE_DOT + PAGE_DOT_GAP) + PAGE_DOT_ACTIVE;
+    }
+
+    private void drawPageIndicator(GuiGraphics graphics) {
+        MenuPalette p = palette;
+        int navY = panelY + panelH - m.panelPadding() - m.pagerHeight();
+        int centerX = panelX + panelW / 2;
+        if (totalPages > PAGER_MAX_DOTS) {
+            String label = pageLabel();
+            graphics.drawString(this.font, label, centerX - this.font.width(label) / 2,
+                navY + (m.pagerHeight() - 8) / 2, opaque(p.textMuted()), false);
+            return;
+        }
+
+        int dot = PAGE_DOT;
+        int gap = PAGE_DOT_GAP;
+        float x = centerX - pageIndicatorWidth() / 2.0f;
+        float y = navY + (m.pagerHeight() - dot) / 2.0f;
+        for (int page = 0; page < totalPages; page++) {
+            boolean current = page == currentPage;
+            int w = current ? PAGE_DOT_ACTIVE : dot;
+            MenuPainter.Box box = MenuPainter.box(x, y, w, dot)
+                .radius(2.0f)
+                .fill(current ? opaque(p.accent()) : a(p.accentSoft(), 0.7f));
+            if (current) {
+                box.glow(a(p.glow(), 0.5f), 3.0f);
+            }
+            box.draw(graphics);
+            x += w + gap;
+        }
+    }
+
+    private void drawRadial(GuiGraphics graphics, int mouseX, int mouseY, float intro) {
+        RadialGeometry geometry = radialGeometry;
+        radialTruncatedTooltips.clear();
+        if (geometry == null) {
+            return;
+        }
+        int count = pageEntries.size();
+        int hovered = radialIndexAt(mouseX, mouseY);
+        for (int i = 0; i < radialHover.length; i++) {
+            radialHover[i] = approach(radialHover[i], i == hovered ? 1.0f : 0.0f, HOVER_RATE);
+        }
+        if (count == 0) {
+            drawEmptyEntriesHint(graphics, geometry.centerX(), geometry.centerY());
+            return;
+        }
+
+        MenuPalette p = palette;
+        MenuPainter.ring(graphics, geometry.centerX(), geometry.centerY(), geometry.innerRadius(),
+            geometry.outerRadius(), count, radialHover, p, intro);
+
+        int labelRadius = radialLabelRadius(geometry);
+        int maxTextWidth = Math.max(36, sectorLabelWidth(geometry, count));
+        for (int i = 0; i < count; i++) {
+            double mid = (radialStartAngle(i, count) + radialEndAngle(i, count)) * 0.5;
+            float push = i < radialHover.length ? radialHover[i] * 1.5f : 0.0f;
+            int labelX = geometry.centerX() + (int) Math.round(Math.cos(mid) * (labelRadius + push));
+            int labelY = geometry.centerY() + (int) Math.round(Math.sin(mid) * (labelRadius + push));
+
+            Component fullLabel = i < pageIndices.size() ? labelFor(pageIndices.get(i)) : pageEntries.get(i).label();
+            Component fitted = fittedRadialLabel(fullLabel, maxTextWidth);
+            if (!fitted.getString().equals(fullLabel.getString())) {
+                radialTruncatedTooltips.put(i, fullLabel);
+            }
+            float appear = Mth.clamp(intro * 1.7f - (i / (float) count) * 0.7f, 0.0f, 1.0f);
+            if (appear < 0.05f) {
+                continue;
+            }
+            float lit = i < radialHover.length ? radialHover[i] : 0.0f;
+            int textColor = (Math.round(appear * 255.0f) << 24) | (mix(opaque(p.text()), opaque(p.textBright()), lit) & 0xFFFFFF);
+            int textWidth = this.font.width(fitted);
+            graphics.drawString(this.font, fitted, labelX - textWidth / 2, labelY - 4, textColor, false);
+        }
+
+        float focus = hovered >= 0 ? 1.0f : 0.0f;
+        int core = mix(opaque(p.accentSoft()), opaque(p.accent()), focus);
+        MenuPainter.diamond(graphics, geometry.centerX(), geometry.centerY(), 5.0f + focus,
+            a(core, intro), a(p.glow(), (0.4f + 0.3f * focus) * intro), 6.0f);
     }
 
     private void renderRadialLabelTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (menu.layout() != MenuPayload.Layout.RADIAL || radialTruncatedTooltips.isEmpty()) {
             return;
         }
-
-        int columns = menu.layout() == MenuPayload.Layout.GRID ? effectiveColumns : 1;
-        List<MenuEntry> entries = getPageEntries(entriesForLayout(menu.entries()));
-        int panelWidth = panelWidthForLayout(entries, columns);
-        int panelHeight = panelHeightForContent(contentHeightForLayout(entries, columns), totalPages > 1);
-        int panelX = (this.width - panelWidth) / 2;
-        int panelY = (this.height - panelHeight) / 2;
-
-        int hovered = radialIndexAt(mouseX, mouseY, entries, panelX, panelY, panelWidth);
+        int hovered = radialIndexAt(mouseX, mouseY);
         if (hovered >= 0) {
             Component tooltip = radialTruncatedTooltips.get(hovered);
             if (tooltip != null) {
@@ -991,678 +1964,99 @@ public final class MenuScreen extends Screen {
         }
     }
 
-    private void drawRadialSectors(
-        GuiGraphics graphics,
-        int panelX,
-        int panelY,
-        int panelWidth,
-        List<MenuEntry> entries,
-        int mouseX,
-        int mouseY,
-        float pulse
-    ) {
-        radialTruncatedTooltips.clear();
-        if (entries.isEmpty()) {
+    private void drawEmptyEntriesHint(GuiGraphics graphics, int centerX, int centerY) {
+        String hint = "No entries";
+        graphics.drawString(this.font, hint, centerX - this.font.width(hint) / 2, centerY - 4,
+            opaque(palette.textMuted()), false);
+    }
+
+    private void drawField(GuiGraphics graphics, int x, int y, int w, int h, float hover, float focus) {
+        MenuPalette p = palette;
+        int idle = mix(a(p.accentSoft(), 0.32f), a(p.accentSoft(), 0.8f), hover);
+        MenuPainter.box(x, y, w, h)
+            .radius(3.0f)
+            .fill(a(p.inkDeep(), 0.88f), a(p.field(), 0.7f))
+            .border(mix(idle, opaque(p.accent()), focus))
+            .glow(a(p.glow(), 0.22f * focus), 4.0f)
+            .draw(graphics);
+    }
+
+    private void drawRaised(GuiGraphics graphics, int x, int y, int w, int h, float hover, float press, float sheen, float dim) {
+        MenuPalette p = palette;
+        float lit = Math.max(hover, press);
+        int top = mix(opaque(p.actionHi()), opaque(p.accent()), 0.18f * hover);
+        int bottom = mix(opaque(p.action()), opaque(p.actionHi()), 0.45f * hover);
+
+        MenuPainter.box(x, y + 1, w, h)
+            .radius(3.0f)
+            .fill(a(0x000000, 0.6f * dim))
+            .draw(graphics);
+        MenuPainter.box(x, y, w, h)
+            .radius(3.0f)
+            .fill(withAlpha(top, 0.95f * dim), withAlpha(bottom, 0.95f * dim))
+            .border(mix(a(p.accent(), 0.7f * dim), opaque(p.accent()), lit))
+            .topHighlight(0.9f)
+            .glow(a(p.glow(), (0.3f * hover + 0.5f * press) * dim), 6.0f)
+            .innerLight((0.08f + 0.12f * hover + 0.3f * press) * dim)
+            .sheen(sheen)
+            .draw(graphics);
+    }
+
+    private static int withAlpha(int argb, float alpha) {
+        return a(argb & 0xFFFFFF, alpha);
+    }
+
+    private static void drawChevron(GuiGraphics graphics, int cx, int cy, int direction, int color) {
+        if (Math.abs(direction) == 1) {
+            int s = direction;
+            for (int i = -2; i <= 2; i++) {
+                int x = cx + s * (1 - Math.abs(i)) - (s > 0 ? 0 : 1);
+                graphics.fill(x, cy + i, x + 1, cy + i + 1, color);
+                graphics.fill(x - s, cy + i, x - s + 1, cy + i + 1, color);
+            }
             return;
         }
-
-        RadialGeometry geometry = radialGeometry(panelX, panelY, panelWidth, entries);
-        int hovered = radialIndexAt(mouseX, mouseY, entries, panelX, panelY, panelWidth);
-
-        for (int i = 0; i < entries.size(); i++) {
-            MenuEntry entry = entries.get(i);
-            double start = radialStartAngle(i, entries.size()) + RADIAL_GAP_RADIANS;
-            double end = radialEndAngle(i, entries.size()) - RADIAL_GAP_RADIANS;
-            boolean isHovered = i == hovered;
-            int arcSegments = Math.max(
-                RADIAL_FILL_STEPS,
-                (int) Math.ceil(Math.abs(end - start) * geometry.outerRadius * 0.30)
-            );
-
-            int fillAlpha = isHovered ? 132 + (int) (48 * pulse) : 62 + (int) (18 * pulse);
-            int frameAlpha = isHovered ? 218 + (int) (30 * pulse) : 118 + (int) (20 * pulse);
-            int fill = (fillAlpha << 24) | themed(0x43235D, 0x15394D);
-            int frame = (frameAlpha << 24) | themed(0xE1B7FF, 0x9DE8FF);
-            int glow = (((isHovered ? 120 : 46) + (int) (32 * pulse)) << 24) | themed(0xA872FF, 0x5FD3FF);
-            int hoverFill = ((Math.min(235, fillAlpha + 52)) << 24) | themed(0x6A338E, 0x1B5D7A);
-
-            drawRadialBand(graphics, geometry, start, end, fill, arcSegments);
-            if (isHovered) {
-                drawRadialBand(graphics, geometry, start, end, hoverFill, arcSegments);
-            }
-
-            drawArcStroke(graphics, geometry.centerX, geometry.centerY, geometry.outerRadius, start, end, frame, isHovered ? 1 : 0);
-            drawArcStroke(graphics, geometry.centerX, geometry.centerY, geometry.innerRadius, start, end, isHovered ? frame : (frame & 0x88FFFFFF), 0);
-            if (isHovered) {
-                drawArcStroke(graphics, geometry.centerX, geometry.centerY, geometry.outerRadius + 1, start, end, glow, 1);
-                drawHoveredSegmentSparks(graphics, geometry, start, end, pulse);
-            }
-
-            drawPixelLine(
-                graphics,
-                geometry.centerX + (int) Math.round(Math.cos(start) * geometry.innerRadius),
-                geometry.centerY + (int) Math.round(Math.sin(start) * geometry.innerRadius),
-                geometry.centerX + (int) Math.round(Math.cos(start) * geometry.outerRadius),
-                geometry.centerY + (int) Math.round(Math.sin(start) * geometry.outerRadius),
-                frame,
-                isHovered ? 1 : 0
-            );
-            drawPixelLine(
-                graphics,
-                geometry.centerX + (int) Math.round(Math.cos(end) * geometry.innerRadius),
-                geometry.centerY + (int) Math.round(Math.sin(end) * geometry.innerRadius),
-                geometry.centerX + (int) Math.round(Math.cos(end) * geometry.outerRadius),
-                geometry.centerY + (int) Math.round(Math.sin(end) * geometry.outerRadius),
-                frame,
-                isHovered ? 1 : 0
-            );
-
-            double mid = (start + end) * 0.5;
-            int labelRadius = radialLabelRadius(geometry);
-            int labelX = geometry.centerX + (int) Math.round(Math.cos(mid) * labelRadius);
-            int labelY = geometry.centerY + (int) Math.round(Math.sin(mid) * labelRadius);
-            int maxTextWidth = Math.max(36, sectorLabelWidth(geometry, entries.size()));
-            Component fitted = fittedRadialLabel(entry.label(), maxTextWidth);
-            if (!fitted.getString().equals(entry.label().getString())) {
-                radialTruncatedTooltips.put(i, entry.label());
-            }
-
-            int textWidth = this.font.width(fitted);
-            int textColor = isHovered ? themed(0xFFF6EBFF, 0xFFF1FFFF) : themed(0xFFE3D0FF, 0xFFD7F4FF);
-            if (isHovered) {
-                int labelPadX = 4;
-                int labelPadY = 2;
-                int backing = ((86 + (int) (42 * pulse)) << 24) | themed(0x2A1836, 0x103447);
-                int backingEdge = ((160 + (int) (40 * pulse)) << 24) | themed(0xE0B9FF, 0x8CE7FF);
-                graphics.fill(
-                    labelX - (textWidth / 2) - labelPadX,
-                    labelY - (this.font.lineHeight / 2) - labelPadY,
-                    labelX + (textWidth / 2) + labelPadX,
-                    labelY + (this.font.lineHeight / 2) + labelPadY,
-                    backing
-                );
-                graphics.fill(
-                    labelX - (textWidth / 2) - labelPadX,
-                    labelY - (this.font.lineHeight / 2) - labelPadY,
-                    labelX + (textWidth / 2) + labelPadX,
-                    labelY - (this.font.lineHeight / 2) - labelPadY + 1,
-                    backingEdge
-                );
-                graphics.fill(
-                    labelX - (textWidth / 2) - labelPadX,
-                    labelY + (this.font.lineHeight / 2) + labelPadY - 1,
-                    labelX + (textWidth / 2) + labelPadX,
-                    labelY + (this.font.lineHeight / 2) + labelPadY,
-                    backingEdge
-                );
-            }
-            graphics.drawString(
-                this.font,
-                fitted,
-                labelX - (textWidth / 2),
-                labelY - (this.font.lineHeight / 2),
-                textColor,
-                true
-            );
-        }
-
-        int coreAlpha = 78 + (int) (28 * pulse);
-        int core = (coreAlpha << 24) | themed(0x25142E, 0x0F2B34);
-        graphics.fill(
-            geometry.centerX - geometry.innerRadius + 3,
-            geometry.centerY - geometry.innerRadius + 3,
-            geometry.centerX + geometry.innerRadius - 3,
-            geometry.centerY + geometry.innerRadius - 3,
-            core
-        );
-        if (totalPages > 1) {
-            graphics.drawCenteredString(
-                this.font,
-                Component.literal((currentPage + 1) + "/" + totalPages),
-                geometry.centerX,
-                geometry.centerY + 8,
-                themed(0xDAB8FF, 0xB7ECFF)
-            );
-        }
+        int s = direction > 0 ? -1 : 1;
+        graphics.fill(cx - 1, cy, cx + 2, cy + 1, color);
+        graphics.fill(cx, cy + s, cx + 1, cy + s + 1, color);
     }
 
-    private void drawOpeningTrace(
-        GuiGraphics graphics,
-        int panelX,
-        int panelY,
-        int panelWidth,
-        int panelHeight,
-        float progress,
-        float pulse
-    ) {
-        if (progress <= 0.0f) {
-            return;
-        }
-
-        int cx = panelX + panelWidth / 2;
-        int cy = panelY + panelHeight / 2;
-        int radius = Math.min(panelWidth, panelHeight) / 2 + 10;
-
-        int[] xs = new int[6];
-        int[] ys = new int[6];
-        for (int i = 0; i < 6; i++) {
-            double angle = Math.toRadians((60.0 * i) - 30.0);
-            xs[i] = cx + (int) Math.round(Math.cos(angle) * radius);
-            ys[i] = cy + (int) Math.round(Math.sin(angle) * radius);
-        }
-
-        float tracedSegments = progress * 6.0f;
-        int glowAlpha = 35 + (int) (80 * pulse);
-        int lineAlpha = 95 + (int) (120 * progress);
-        int glowColor = (glowAlpha << 24) | themed(0xC99CFF, 0x94E7FF);
-        int lineColor = (lineAlpha << 24) | themed(0xF0DEFF, 0xD8F6FF);
-
-        for (int seg = 0; seg < 6; seg++) {
-            float segAmount = Mth.clamp(tracedSegments - seg, 0.0f, 1.0f);
-            if (segAmount <= 0.0f) {
-                continue;
-            }
-
-            int next = (seg + 1) % 6;
-            int x2 = (int) Math.round(Mth.lerp(segAmount, xs[seg], xs[next]));
-            int y2 = (int) Math.round(Mth.lerp(segAmount, ys[seg], ys[next]));
-
-            drawPixelLine(graphics, xs[seg], ys[seg], x2, y2, glowColor, 1);
-            drawPixelLine(graphics, xs[seg], ys[seg], x2, y2, lineColor, 0);
-        }
-
-        int coreAlpha = 45 + (int) (120 * progress);
-        int coreColor = (coreAlpha << 24) | themed(0xD4BAFF, 0xB8ECFF);
-        graphics.fill(cx - 1, cy - 1, cx + 2, cy + 2, coreColor);
+    private int drawLabel(GuiGraphics graphics, Component label, int x, int y, int maxWidth, int color, boolean hovered) {
+        return drawLabel(graphics, label, x, y, maxWidth, color, hovered, false);
     }
 
-    private void drawLivingGlyphPerimeter(GuiGraphics graphics, int panelX, int panelY, int panelWidth, int panelHeight, float pulse) {
-        int alpha = 55 + (int) (50 * pulse);
-        int color = (alpha << 24) | themed(0xD3B6FF, 0xA8EBFF);
-
-        drawPerimeterRunes(graphics, panelX - 3, panelY - 3, panelWidth + 6, panelHeight + 6, color, true);
-        drawPerimeterRunes(graphics, panelX - 5, panelY - 5, panelWidth + 10, panelHeight + 10, color & 0x88FFFFFF, false);
+    private int drawLabel(GuiGraphics graphics, Component label, int x, int y, int maxWidth, int color, boolean hovered, boolean shadow) {
+        if (maxWidth <= 0) {
+            return 0;
+        }
+        int width = this.font.width(label);
+        if (width <= maxWidth) {
+            graphics.drawString(this.font, label, x, y, color, shadow);
+            return width;
+        }
+        String cut = fitTextWithEllipsis(label.getString(), maxWidth);
+        graphics.drawString(this.font, cut, x, y, color, shadow);
+        if (hovered) {
+            pendingTooltip = label;
+        }
+        return this.font.width(cut);
     }
 
-    private void drawPerimeterRunes(
-        GuiGraphics graphics,
-        int x,
-        int y,
-        int w,
-        int h,
-        int color,
-        boolean clockwise
-    ) {
-        int stride = 6;
-        int perimeter = (w * 2) + (h * 2);
-        int offset = clockwise ? animTick * 2 : -animTick * 2;
-
-        for (int d = 0; d < perimeter; d += stride) {
-            int moved = Math.floorMod(d + offset, perimeter);
-            int px;
-            int py;
-            if (moved < w) {
-                px = x + moved;
-                py = y;
-            } else if (moved < w + h) {
-                px = x + w;
-                py = y + (moved - w);
-            } else if (moved < (w * 2) + h) {
-                px = x + w - (moved - (w + h));
-                py = y + h;
-            } else {
-                px = x;
-                py = y + h - (moved - ((w * 2) + h));
-            }
-
-            int gate = (px * 17 + py * 13 + animTick * 9) & 7;
-            if (gate <= 2) {
-                continue;
-            }
-
-            graphics.fill(px, py, px + 1, py + 1, color);
-            if ((gate & 1) == 0) {
-                graphics.fill(px - 1, py, px, py + 1, color & 0x66FFFFFF);
-            }
+    private void drawLabelCentered(GuiGraphics graphics, Component label, int centerX, int y, int maxWidth, int color, boolean hovered, boolean shadow) {
+        int width = Math.min(this.font.width(label), maxWidth);
+        if (this.font.width(label) > maxWidth) {
+            width = this.font.width(fitTextWithEllipsis(label.getString(), maxWidth));
         }
+        drawLabel(graphics, label, centerX - width / 2, y, maxWidth, color, hovered, shadow);
     }
 
-    private void drawArcanePanel(GuiGraphics graphics, int panelX, int panelY, int panelWidth, int panelHeight, float pulse) {
-        int glowAlpha = 24 + (int) (40 * pulse);
-        int glow = (glowAlpha << 24) | themed(0x8C5DFF, 0x4FC7FF);
-
-        graphics.fill(panelX - 5, panelY - 5, panelX + panelWidth + 5, panelY + panelHeight + 5, glow);
-        graphics.fill(panelX - 2, panelY - 2, panelX + panelWidth + 2, panelY + panelHeight + 2, themed(0x3F221436, 0x3F122A37));
-
-        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, themed(0xD0130D1F, 0xD00D1B2B));
-        graphics.fill(panelX + 3, panelY + 3, panelX + panelWidth - 3, panelY + panelHeight - 3, themed(0xCC1E1433, 0xCC142A3D));
-
-        // TODO: Should probably be a loop with an array of offsets and colors, but this is only two layers so whatever.
-        int borderA = themed(0xFF9E79FF, 0xFF7DD8FF);
-        int borderB = themed(0xFF5D3AA1, 0xFF316F92);
-        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 1, borderA);
-        graphics.fill(panelX, panelY + panelHeight - 1, panelX + panelWidth, panelY + panelHeight, borderA);
-        graphics.fill(panelX, panelY, panelX + 1, panelY + panelHeight, borderA);
-        graphics.fill(panelX + panelWidth - 1, panelY, panelX + panelWidth, panelY + panelHeight, borderA);
-
-        graphics.fill(panelX + 1, panelY + 1, panelX + panelWidth - 1, panelY + 2, borderB);
-        graphics.fill(panelX + 1, panelY + panelHeight - 2, panelX + panelWidth - 1, panelY + panelHeight - 1, borderB);
-        graphics.fill(panelX + 1, panelY + 1, panelX + 2, panelY + panelHeight - 1, borderB);
-        graphics.fill(panelX + panelWidth - 2, panelY + 1, panelX + panelWidth - 1, panelY + panelHeight - 1, borderB);
-
-        drawCornerNotch(graphics, panelX, panelY, 6, themed(0xFFBCA6FF, 0xFFB6EDFF));
-        drawCornerNotch(graphics, panelX + panelWidth, panelY, 6, themed(0xFFBCA6FF, 0xFFB6EDFF));
-        drawCornerNotch(graphics, panelX, panelY + panelHeight, 6, themed(0xFFBCA6FF, 0xFFB6EDFF));
-        drawCornerNotch(graphics, panelX + panelWidth, panelY + panelHeight, 6, themed(0xFFBCA6FF, 0xFFB6EDFF));
-    }
-
-    private void drawEntryBackplates(GuiGraphics graphics, int panelX, int panelY, List<MenuEntry> entries, int columns) {
-        List<PositionedEntry> placements = computePlacements(entries, panelX, panelY, columns);
-
-        for (PositionedEntry placement : placements) {
-            MenuEntry entry = placement.entry;
-            int x = placement.bounds.x;
-            int y = placement.bounds.y;
-            int w = placement.bounds.w;
-
-            // TODO: This is a bit gross, it grew out of control. Should probably be a method on MenuEntry that takes the theme and returns these colors, but for now this works.
-
-            int base = entry.isSection()
-                ? themed(0x442A1A49, 0x44162F45)
-                : entry.isSelectList()
-                    ? themed(0x66302A5A, 0x661E3D61)
-                : entry.isCheckbox()
-                    ? themed(0x66334F34, 0x66224A2F)
-                : entry.isNumericInput()
-                    ? themed(0x66303251, 0x66253A52)
-                : entry.isDropdown()
-                    ? themed(0x6630405F, 0x66223F63)
-                : entry.isInput()
-                    ? themed(0x663A2A57, 0x66233C57)
-                    : themed(0x55331752, 0x55274E66);
-            int frame = entry.isSection()
-                ? themed(0xFFD8B2FF, 0xFFB7EAFF)
-                : entry.isSelectList()
-                    ? themed(0xFF98B6FF, 0xFF8ED8FF)
-                : entry.isCheckbox()
-                    ? themed(0xFFA4E3A0, 0xFF89DDA3)
-                : entry.isNumericInput()
-                    ? themed(0xFF9BB6FF, 0xFF9ACFFB)
-                : entry.isDropdown()
-                    ? themed(0xFF92BFFF, 0xFF89DAFF)
-                : entry.isInput()
-                    ? themed(0xFF7FB8FF, 0xFF94E4FF)
-                    : themed(0xFFC59BFF, 0xFF8FCFFF);
-            int rune = entry.isSection()
-                ? themed(0xAAA97BFF, 0xAA8EDCFF)
-                : entry.isSelectList()
-                    ? themed(0xAA9DBBFF, 0xAA8ED9FF)
-                : entry.isCheckbox()
-                    ? themed(0xAA9FE39A, 0xAA87DEA1)
-                : entry.isNumericInput()
-                    ? themed(0xAA9FB7FF, 0xAA9AD0FA)
-                : entry.isDropdown()
-                    ? themed(0xAA9CC5FF, 0xAA9BE7FF)
-                : entry.isInput()
-                    ? themed(0xAA9BD3FF, 0xAACAF1FF)
-                    : themed(0xAADDCCFF, 0xAA9AE8FF);
-
-            graphics.fill(x - 1, y - 1, x + w + 1, y + placement.bounds.h + 1, base);
-            graphics.fill(x - 1, y - 1, x + w + 1, y, frame);
-            graphics.fill(x - 1, y + placement.bounds.h, x + w + 1, y + placement.bounds.h + 1, frame);
-            graphics.fill(x - 1, y - 1, x, y + placement.bounds.h + 1, frame);
-            graphics.fill(x + w, y - 1, x + w + 1, y + placement.bounds.h + 1, frame);
-
-            int midY = y + placement.bounds.h / 2;
-            if (entry.isSection()) {
-                graphics.fill(x + 4, midY, x + w - 4, midY + 1, rune);
-            } else {
-                graphics.fill(x + 4, midY, x + 8, midY + 1, rune);
-                graphics.fill(x + w - 8, midY, x + w - 4, midY + 1, rune);
-            }
+    private Component fittedRadialLabel(Component label, int width) {
+        int maxTextWidth = Math.max(24, width - 14);
+        String raw = label.getString();
+        if (this.font.width(raw) <= maxTextWidth) {
+            return label;
         }
-    }
-
-    private void drawSectionLabels(GuiGraphics graphics, int panelX, int panelY, List<MenuEntry> entries, int columns) {
-        List<PositionedEntry> placements = computePlacements(entries, panelX, panelY, columns);
-
-        for (PositionedEntry placement : placements) {
-            MenuEntry entry = placement.entry;
-            if (!entry.isSection()) {
-                continue;
-            }
-
-            int x = placement.bounds.x;
-            int y = placement.bounds.y;
-            int w = placement.bounds.w;
-
-            Component label = entry.label();
-            int tx = x + 8;
-            int ty = y + (placement.bounds.h - this.font.lineHeight) / 2;
-            graphics.drawString(this.font, label, tx, ty, themed(0xFFE8D0FF, 0xFFD9F4FF), true);
-
-            int lineY = y + placement.bounds.h / 2;
-            int lineStart = tx + Math.min(this.font.width(label) + 8, w - 16);
-            int lineEnd = x + w - 8;
-            if (lineEnd > lineStart) {
-                int lineColor = themed(0x88D8B8FF, 0x88A8E8FF);
-                graphics.fill(lineStart, lineY, lineEnd, lineY + 1, lineColor);
-            }
-        }
-    }
-
-    private void drawRuneLinks(GuiGraphics graphics, int panelX, int panelY, List<MenuEntry> entries, int columns, float pulse) {
-        List<PositionedEntry> placements = computePlacements(entries, panelX, panelY, columns);
-
-        EntryBounds activeSection = null;
-        int lineAlpha = 40 + (int) (50 * pulse);
-        int linkColor = (lineAlpha << 24) | themed(0xCFAAFF, 0xA6E8FF);
-
-        for (PositionedEntry placement : placements) {
-            if (placement.entry.isSection()) {
-                activeSection = placement.bounds;
-                continue;
-            }
-
-            if (activeSection == null) {
-                continue;
-            }
-
-            int sx = activeSection.x + 8;
-            int sy = activeSection.y + activeSection.h - 2;
-            int ex = placement.bounds.x + 8;
-            int ey = placement.bounds.y + (placement.bounds.h / 2);
-            drawPixelLine(graphics, sx, sy, ex, ey, linkColor, 0);
-            graphics.fill(ex - 1, ey - 1, ex + 1, ey + 1, themed(0x99E0C4FF, 0x99AFE9FF));
-        }
-    }
-
-    private String revealText(String full, int tick, int delay) {
-        if (full.isEmpty()) {
-            return full;
-        }
-
-        if (tick <= delay) {
-            return "";
-        }
-
-        float p = Mth.clamp((tick - delay) / (float) INK_REVEAL_TICKS, 0.0f, 1.0f);
-        int chars = (int) Math.ceil(full.length() * p);
-        if (chars <= 0) {
-            return "";
-        }
-        return full.substring(0, Math.min(chars, full.length()));
-    }
-
-    private void drawHoverShimmer(GuiGraphics graphics, int mouseX, int mouseY, float pulse) {
-        if (menu.layout() == MenuPayload.Layout.RADIAL) {
-            return;
-        }
-
-        for (EntryBounds bounds : entryBounds.values()) {
-            if (!bounds.contains(mouseX, mouseY)) {
-                continue;
-            }
-
-            int shimmerAlpha = 35 + (int) (45 * pulse);
-            int shimmer = (shimmerAlpha << 24) | themed(0xE4C3FF, 0xA6EAFF);
-
-            int cycle = bounds.w + 12;
-            int localTick = animTick % cycle;
-            int sweepX = bounds.x - 6 + localTick;
-            int x0 = Math.max(bounds.x, sweepX);
-            int x1 = Math.min(bounds.x + bounds.w, sweepX + 8);
-            if (x1 > x0) {
-                graphics.fill(x0, bounds.y - 1, x1, bounds.y + bounds.h + 1, shimmer);
-            }
-
-            int frameAlpha = 85 + (int) (80 * pulse);
-            int frame = (frameAlpha << 24) | themed(0xB285FF, 0x84DFFF);
-            graphics.fill(bounds.x - 2, bounds.y - 2, bounds.x + bounds.w + 2, bounds.y - 1, frame);
-            graphics.fill(bounds.x - 2, bounds.y + bounds.h + 1, bounds.x + bounds.w + 2, bounds.y + bounds.h + 2, frame);
-            graphics.fill(bounds.x - 2, bounds.y - 2, bounds.x - 1, bounds.y + bounds.h + 2, frame);
-            graphics.fill(bounds.x + bounds.w + 1, bounds.y - 2, bounds.x + bounds.w + 2, bounds.y + bounds.h + 2, frame);
-        }
-    }
-
-    private void drawSigils(GuiGraphics graphics, int panelX, int panelY, int panelWidth, int panelHeight, float pulse) {
-        int sigilColor = ((70 + (int) (40 * pulse)) << 24) | themed(0xC7A2FF, 0x98E4FF);
-        int crossColor = ((120 + (int) (60 * pulse)) << 24) | themed(0xE8D6FF, 0xCDF5FF);
-
-        drawSigil(graphics, panelX - 10, panelY - 10, sigilColor, crossColor);
-        drawSigil(graphics, panelX + panelWidth + 10, panelY - 10, sigilColor, crossColor);
-        drawSigil(graphics, panelX - 10, panelY + panelHeight + 10, sigilColor, crossColor);
-        drawSigil(graphics, panelX + panelWidth + 10, panelY + panelHeight + 10, sigilColor, crossColor);
-    }
-
-    private void drawSigil(GuiGraphics graphics, int cx, int cy, int ringColor, int coreColor) {
-        int[] sprite = {
-            0b0011100,
-            0b0100010,
-            0b1001001,
-            0b1010101,
-            0b1001001,
-            0b0100010,
-            0b0011100
-        };
-        drawRuneSprite(graphics, cx - 3, cy - 3, ringColor, sprite);
-
-        graphics.fill(cx - 1, cy - 1, cx + 1, cy + 1, coreColor);
-    }
-
-    private void drawRuneSprite(GuiGraphics graphics, int x, int y, int color, int[] rows) {
-        for (int row = 0; row < rows.length; row++) {
-            int bits = rows[row];
-            for (int col = 0; col < 7; col++) {
-                int mask = 1 << (6 - col);
-                if ((bits & mask) != 0) {
-                    graphics.fill(x + col, y + row, x + col + 1, y + row + 1, color);
-                }
-            }
-        }
-    }
-
-    private void drawPixelLine(GuiGraphics graphics, int x1, int y1, int x2, int y2, int color, int thickness) {
-        int dx = x2 - x1;
-        int dy = y2 - y1;
-        int steps = Math.max(Math.abs(dx), Math.abs(dy));
-        if (steps == 0) {
-            graphics.fill(x1 - thickness, y1 - thickness, x1 + thickness + 1, y1 + thickness + 1, color);
-            return;
-        }
-
-        for (int i = 0; i <= steps; i++) {
-            float t = i / (float) steps;
-            int px = Math.round(Mth.lerp(t, x1, x2));
-            int py = Math.round(Mth.lerp(t, y1, y2));
-            graphics.fill(px - thickness, py - thickness, px + thickness + 1, py + thickness + 1, color);
-        }
-    }
-
-    private void drawArcStroke(
-        GuiGraphics graphics,
-        int cx,
-        int cy,
-        int radius,
-        double start,
-        double end,
-        int color,
-        int thickness
-    ) {
-        int steps = Math.max(14, (int) Math.ceil(Math.abs(end - start) * radius * 0.85));
-        for (int i = 0; i <= steps; i++) {
-            double t = i / (double) steps;
-            double angle = Mth.lerp(t, start, end);
-            int px = cx + (int) Math.round(Math.cos(angle) * radius);
-            int py = cy + (int) Math.round(Math.sin(angle) * radius);
-            graphics.fill(px - thickness, py - thickness, px + thickness + 1, py + thickness + 1, color);
-        }
-    }
-
-    private void drawRadialBand(
-        GuiGraphics graphics,
-        RadialGeometry geometry,
-        double start,
-        double end,
-        int color,
-        int segments
-    ) {
-        int steps = Math.max(4, segments);
-        Matrix4f matrix = graphics.pose().last().pose();
-        float a = ((color >>> 24) & 0xFF) / 255.0f;
-        float r = ((color >>> 16) & 0xFF) / 255.0f;
-        float g = ((color >>> 8) & 0xFF) / 255.0f;
-        float b = (color & 0xFF) / 255.0f;
-
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-
-        for (int i = 0; i < steps; i++) {
-            double t0 = i / (double) steps;
-            double t1 = (i + 1) / (double) steps;
-            double a0 = Mth.lerp(t0, start, end);
-            double a1 = Mth.lerp(t1, start, end);
-
-            float ix0 = geometry.centerX + (float) (Math.cos(a0) * geometry.innerRadius);
-            float iy0 = geometry.centerY + (float) (Math.sin(a0) * geometry.innerRadius);
-            float ox0 = geometry.centerX + (float) (Math.cos(a0) * geometry.outerRadius);
-            float oy0 = geometry.centerY + (float) (Math.sin(a0) * geometry.outerRadius);
-            float ix1 = geometry.centerX + (float) (Math.cos(a1) * geometry.innerRadius);
-            float iy1 = geometry.centerY + (float) (Math.sin(a1) * geometry.innerRadius);
-            float ox1 = geometry.centerX + (float) (Math.cos(a1) * geometry.outerRadius);
-            float oy1 = geometry.centerY + (float) (Math.sin(a1) * geometry.outerRadius);
-
-            builder.vertex(matrix, ix0, iy0, 0.0f).color(r, g, b, a).endVertex();
-            builder.vertex(matrix, ox0, oy0, 0.0f).color(r, g, b, a).endVertex();
-            builder.vertex(matrix, ix1, iy1, 0.0f).color(r, g, b, a).endVertex();
-
-            builder.vertex(matrix, ix1, iy1, 0.0f).color(r, g, b, a).endVertex();
-            builder.vertex(matrix, ox0, oy0, 0.0f).color(r, g, b, a).endVertex();
-            builder.vertex(matrix, ox1, oy1, 0.0f).color(r, g, b, a).endVertex();
-        }
-
-        BufferUploader.drawWithShader(builder.end());
-        RenderSystem.disableBlend();
-    }
-
-    private void drawHoveredSegmentSparks(
-        GuiGraphics graphics,
-        RadialGeometry geometry,
-        double start,
-        double end,
-        float pulse
-    ) {
-        double sweep = end - start;
-        if (sweep <= 0.0) {
-            return;
-        }
-
-        int baseAlpha = 128 + (int) (72 * pulse);
-        int bright = (Math.min(255, baseAlpha + 50) << 24) | themed(0xF4D6FF, 0xD9F7FF);
-        int tail = ((baseAlpha / 2) << 24) | themed(0xB987FF, 0x88DCFF);
-        float phase = (animTick & 1023) * 0.067f;
-
-        for (int i = 0; i < RADIAL_HOVER_SPARK_COUNT; i++) {
-            float seed = i * 0.731f;
-            float drift = (phase + seed) - (float) Math.floor(phase + seed);
-            double angle = start + (drift * sweep);
-            double radialBias = 0.70 + 0.24 * Math.sin((phase * 2.2f) + seed * 4.1f);
-            int radius = geometry.innerRadius + (int) Math.round((geometry.outerRadius - geometry.innerRadius) * radialBias);
-
-            int px = geometry.centerX + (int) Math.round(Math.cos(angle) * radius);
-            int py = geometry.centerY + (int) Math.round(Math.sin(angle) * radius);
-
-            graphics.fill(px, py, px + 1, py + 1, bright);
-
-            for (int t = 1; t <= RADIAL_HOVER_SPARK_TRAIL; t++) {
-                int tx = geometry.centerX + (int) Math.round(Math.cos(angle - (0.018 * t)) * radius);
-                int ty = geometry.centerY + (int) Math.round(Math.sin(angle - (0.018 * t)) * radius);
-                graphics.fill(tx, ty, tx + 1, ty + 1, tail);
-            }
-        }
-    }
-
-    private int contentHeightForLayout(List<MenuEntry> entries, int columns) {
-        if (menu.layout() == MenuPayload.Layout.RADIAL) {
-            return (RADIAL_OUTER_RADIUS * 2) + 12;
-        }
-
-        if (entries.isEmpty()) {
-            return BUTTON_HEIGHT;
-        }
-
-        if (columns <= 1) {
-            int height = 0;
-            for (int i = 0; i < entries.size(); i++) {
-                if (i > 0) {
-                    height += BUTTON_SPACING;
-                }
-                height += entryHeight(entries.get(i));
-            }
-            return Math.max(BUTTON_HEIGHT, height);
-        }
-
-        int height = 0;
-        int col = 0;
-        for (MenuEntry entry : entries) {
-            if (entry.isSection() || entry.isSelectList()) {
-                if (col > 0) {
-                    if (height > 0) {
-                        height += BUTTON_SPACING;
-                    }
-                    height += BUTTON_HEIGHT;
-                    col = 0;
-                }
-                if (height > 0) {
-                    height += BUTTON_SPACING;
-                }
-                height += entryHeight(entry);
-                continue;
-            }
-
-            col++;
-            if (col >= columns) {
-                if (height > 0) {
-                    height += BUTTON_SPACING;
-                }
-                height += BUTTON_HEIGHT;
-                col = 0;
-            }
-        }
-
-        if (col > 0) {
-            if (height > 0) {
-                height += BUTTON_SPACING;
-            }
-            height += BUTTON_HEIGHT;
-        }
-
-        return Math.max(BUTTON_HEIGHT, height);
-    }
-
-    private List<PositionedEntry> computeListPlacements(List<MenuEntry> entries, int panelX, int panelY) {
-        List<PositionedEntry> placements = new ArrayList<>(entries.size());
-        int rowStartY = panelY + PANEL_PADDING + this.font.lineHeight + TITLE_MARGIN;
-        int buttonWidth = listButtonWidth();
-        int y = rowStartY;
-
-        for (int i = 0; i < entries.size(); i++) {
-            MenuEntry entry = entries.get(i);
-            int height = entryHeight(entry);
-            int x = panelX + PANEL_PADDING;
-            if (i > 0) {
-                y += BUTTON_SPACING;
-            }
-            placements.add(
-                new PositionedEntry(i, entry, new EntryBounds(x, y, buttonWidth, height))
-            );
-            y += height;
-        }
-        return placements;
+        return Component.literal(fitTextWithEllipsis(raw, maxTextWidth));
     }
 
     private String fitTextWithEllipsis(String raw, int maxTextWidth) {
@@ -1675,53 +2069,16 @@ public final class MenuScreen extends Screen {
         return this.font.plainSubstrByWidth(raw, allowed) + ellipsis;
     }
 
-    private List<PositionedEntry> computeGridPlacements(List<MenuEntry> entries, int panelX, int panelY, int columns) {
-        List<PositionedEntry> placements = new ArrayList<>(entries.size());
-        int rowStartY = panelY + PANEL_PADDING + this.font.lineHeight + TITLE_MARGIN;
-        int fullWidth = columns * GRID_BUTTON_WIDTH + (columns - 1) * BUTTON_SPACING;
-
-        int y = rowStartY;
-        int col = 0;
-        for (int i = 0; i < entries.size(); i++) {
-            MenuEntry entry = entries.get(i);
-            if (entry.isSection() || entry.isSelectList()) {
-                if (col > 0) {
-                    y += BUTTON_HEIGHT + BUTTON_SPACING;
-                    col = 0;
-                }
-
-                placements.add(
-                    new PositionedEntry(i, entry, new EntryBounds(panelX + PANEL_PADDING, y, fullWidth, entryHeight(entry)))
-                );
-                y += entryHeight(entry) + BUTTON_SPACING;
-                continue;
-            }
-
-            int x = panelX + PANEL_PADDING + col * (GRID_BUTTON_WIDTH + BUTTON_SPACING);
-            placements.add(new PositionedEntry(i, entry, new EntryBounds(x, y, GRID_BUTTON_WIDTH, BUTTON_HEIGHT)));
-
-            col++;
-            if (col >= columns) {
-                col = 0;
-                y += BUTTON_HEIGHT + BUTTON_SPACING;
-            }
-        }
-
-        return placements;
+    private float approach(float current, float target, float rate) {
+        return current + (target - current) * Math.min(1.0f, frameDelta * rate);
     }
 
-    private List<PositionedEntry> computeRadialPlacements(List<MenuEntry> entries, int panelX, int panelY, int panelWidth) {
-        return List.of();
+    private boolean keyboardFocused(AbstractWidget widget) {
+        return widget.isFocused() && this.minecraft != null && this.minecraft.getLastInputType().isKeyboard();
     }
 
-    private RadialGeometry radialGeometry(int panelX, int panelY, int panelWidth, List<MenuEntry> entries) {
-        int contentTop = panelY + PANEL_PADDING + this.font.lineHeight + TITLE_MARGIN;
-        return new RadialGeometry(
-            panelX + (panelWidth / 2),
-            contentTop + (contentHeightForLayout(entries, 1) / 2),
-            RADIAL_OUTER_RADIUS,
-            RADIAL_INNER_RADIUS
-        );
+    private static int opaque(int rgb) {
+        return 0xFF000000 | rgb;
     }
 
     private double radialStartAngle(int index, int count) {
@@ -1733,26 +2090,29 @@ public final class MenuScreen extends Screen {
     }
 
     private int radialLabelRadius(RadialGeometry geometry) {
-        return geometry.innerRadius + ((geometry.outerRadius - geometry.innerRadius) / 2);
+        return geometry.innerRadius() + ((geometry.outerRadius() - geometry.innerRadius()) / 2);
     }
 
     private int sectorLabelWidth(RadialGeometry geometry, int count) {
         double halfSweep = Math.PI / count;
         double arcHalfWidth = Math.sin(halfSweep) * radialLabelRadius(geometry);
-        int radialInset = geometry.outerRadius - geometry.innerRadius - 8;
+        int radialInset = geometry.outerRadius() - geometry.innerRadius() - 8;
         return Math.max(42, Math.min((int) Math.floor(arcHalfWidth * 2.0), radialInset * 2));
     }
 
-    private int radialIndexAt(int mouseX, int mouseY, List<MenuEntry> entries, int panelX, int panelY, int panelWidth) {
-        if (entries.isEmpty()) {
+    private int radialIndexAt(double mouseX, double mouseY) {
+        RadialGeometry geometry = radialGeometry;
+        int count = pageEntries.size();
+        if (geometry == null || count == 0) {
             return -1;
         }
 
-        RadialGeometry geometry = radialGeometry(panelX, panelY, panelWidth, entries);
-        double dx = mouseX - geometry.centerX;
-        double dy = mouseY - geometry.centerY;
+        double dx = mouseX - geometry.centerX();
+        double dy = mouseY - geometry.centerY();
         double distanceSq = (dx * dx) + (dy * dy);
-        if (distanceSq < (geometry.innerRadius * geometry.innerRadius) || distanceSq > (geometry.outerRadius * geometry.outerRadius)) {
+  
+        double outer = geometry.outerRadius() + (classic ? 0.0 : 2.0);
+        if (distanceSq < (geometry.innerRadius() * geometry.innerRadius()) || distanceSq > outer * outer) {
             return -1;
         }
 
@@ -1760,66 +2120,22 @@ public final class MenuScreen extends Screen {
         if (angle < 0.0) {
             angle += Math.PI * 2.0;
         }
-        int index = (int) Math.floor(angle / ((Math.PI * 2.0) / entries.size()));
-        return Mth.clamp(index, 0, entries.size() - 1);
+        int index = (int) Math.floor(angle / ((Math.PI * 2.0) / count));
+        return Mth.clamp(index, 0, count - 1);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (dismissing()) {
+            return true;
+        }
         if (menu.layout() == MenuPayload.Layout.RADIAL && button == 0) {
-            List<MenuEntry> entries = getPageEntries(entriesForLayout(menu.entries()));
-            int panelWidth = panelWidthForLayout(entries, 1);
-            int panelHeight = panelHeightForContent(contentHeightForLayout(entries, 1), totalPages > 1);
-            int panelX = (this.width - panelWidth) / 2;
-            int panelY = (this.height - panelHeight) / 2;
-            int hovered = radialIndexAt((int) mouseX, (int) mouseY, entries, panelX, panelY, panelWidth);
-            if (hovered >= 0 && hovered < entries.size()) {
-                selectEntry(entries.get(hovered));
+            int hovered = radialIndexAt(mouseX, mouseY);
+            if (hovered >= 0 && hovered < pageEntries.size()) {
+                selectEntry(pageEntries.get(hovered));
                 return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    private List<PositionedEntry> computePlacements(List<MenuEntry> entries, int panelX, int panelY, int columns) {
-        return switch (menu.layout()) {
-            case LIST -> computeListPlacements(entries, panelX, panelY);
-            case GRID -> computeGridPlacements(entries, panelX, panelY, columns);
-            case RADIAL -> computeRadialPlacements(entries, panelX, panelY, panelWidthForLayout(entries, columns));
-        };
-    }
-
-    private int entryHeight(MenuEntry entry) {
-        if (entry.isSection()) {
-            return SECTION_HEIGHT;
-        }
-        if (entry.isSelectList()) {
-            int rows = Math.max(1, Math.min(entry.selectMaxRows(), 12));
-            return rows * SELECT_LIST_ROW_HEIGHT;
-        }
-        return BUTTON_HEIGHT;
-    }
-
-    private int themed(int ritual, int scholar) {
-        return menu.theme() == MenuPayload.Theme.RITUAL ? ritual : scholar;
-    }
-
-    private void drawCornerNotch(GuiGraphics graphics, int x, int y, int size, int color) {
-        int sx = x < this.width / 2 ? 1 : -1;
-        int sy = y < this.height / 2 ? 1 : -1;
-
-        for (int i = 0; i < size; i++) {
-            int x1 = x + (sx > 0 ? i : -i - 1);
-            int y1 = y + (sy > 0 ? i : -i - 1);
-            graphics.fill(x1, y, x1 + 1, y + sy, color);
-            graphics.fill(x, y1, x + sx, y1 + 1, color);
-        }
-    }
-
-    private void drawEmptyEntriesHint(GuiGraphics graphics, int panelX, int panelY, int panelWidth, int panelHeight) {
-        String hint = "No entries";
-        int x = panelX + (panelWidth - this.font.width(hint)) / 2;
-        int y = panelY + (panelHeight / 2) - (this.font.lineHeight / 2);
-        graphics.drawString(this.font, hint, x, y, themed(0xCBBBE2, 0xB2D8E8), false);
     }
 }

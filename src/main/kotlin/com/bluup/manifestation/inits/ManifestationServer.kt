@@ -15,6 +15,7 @@ import com.bluup.manifestation.common.equation.EquationEvaluator
 import com.bluup.manifestation.common.equation.EquationParticleConfig
 import com.bluup.manifestation.common.equation.EquationParticleGenerator
 import com.bluup.manifestation.common.ManifestationNetworking
+import com.bluup.manifestation.common.menu.MenuEntryState
 import com.bluup.manifestation.common.menu.MenuPayload
 import com.bluup.manifestation.client.menu.execution.MenuActionSender
 import com.bluup.manifestation.server.action.OpCreateGridMenu
@@ -40,7 +41,11 @@ import com.bluup.manifestation.server.action.OpMemoryReflection
 import com.bluup.manifestation.server.action.OpReplayMemory
 import com.bluup.manifestation.server.action.OpStoreMemory
 import com.bluup.manifestation.server.action.OpMindVaultCounts
+import com.bluup.manifestation.server.action.OpAssignIntentId
+import com.bluup.manifestation.server.action.OpReadIntentState
+import com.bluup.manifestation.server.action.OpSetIntentState
 import com.bluup.manifestation.server.action.OpUiButton
+import com.bluup.manifestation.server.action.OpUiKeepOpenButton
 import com.bluup.manifestation.server.action.OpUiCheckbox
 import com.bluup.manifestation.server.action.OpUiDropdown
 import com.bluup.manifestation.server.action.OpUiInput
@@ -61,6 +66,7 @@ import com.bluup.manifestation.server.splinter.ManifestationContinuationFrames
 import com.bluup.manifestation.server.splinter.SplinterRuntime
 import net.fabricmc.api.ModInitializer
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
@@ -84,6 +90,7 @@ object ManifestationServer : ModInitializer {
     private const val MAX_ACTION_IOTAS = 1024
     private const val MAX_INPUT_LIST_ITEMS = 128
     private const val MAX_INPUT_STRING_CHARS = 500
+    private const val MAX_STATE_ENTRIES = 1024
 
     const val MAX_EQUATION_EVAL_BUDGET_SERVER: Int = 36_000
 
@@ -138,6 +145,11 @@ object ManifestationServer : ModInitializer {
             StaffCastSoundController.clearForPlayer(oldPlayer.uuid)
             StaffCastSoundController.clearForPlayer(newPlayer.uuid)
         })
+
+        // Push Set Intent State changes to open menus once per tick.
+        ServerTickEvents.END_SERVER_TICK.register(ServerTickEvents.EndTick { server ->
+            MenuSessionRegistry.flushStateUpdates(server)
+        })
     }
 
     private fun registerIotaTypes() {
@@ -150,6 +162,7 @@ object ManifestationServer : ModInitializer {
         registerAction("create_radial_menu", "awwaeawwaqwddade", HexDir.NORTH_EAST, OpCreateRadialMenu)
 
         registerAction("intent_button", "awwaqwedwwdaa", HexDir.NORTH_EAST, OpUiButton)
+        registerAction("intent_keep_open_button", "awwaqwedwwdaaw", HexDir.NORTH_EAST, OpUiKeepOpenButton)
         registerAction("intent_input", "awwaqwedwwdad", HexDir.NORTH_EAST, OpUiInput)
         registerAction("intent_numeric_input", "awwaqwedwwdadq", HexDir.NORTH_EAST, OpUiNumericInput)
         registerAction("intent_slider", "awwaqwedwwdaw", HexDir.NORTH_EAST, OpUiSlider)
@@ -157,6 +170,9 @@ object ManifestationServer : ModInitializer {
         registerAction("intent_select_list", "awwaqwedwwdaaedd", HexDir.NORTH_EAST, OpUiSelectList)
         registerAction("intent_section", "awwaqwedwwdawde", HexDir.NORTH_EAST, OpUiSection)
         registerAction("intent_dropdown", "awwaqwedwwdawaq", HexDir.NORTH_EAST, OpUiDropdown)
+        registerAction("assign_intent_id", "awwaqwedwwdaq", HexDir.NORTH_EAST, OpAssignIntentId)
+        registerAction("read_intent_state", "awwaeawwawadaqada", HexDir.NORTH_EAST, OpReadIntentState)
+        registerAction("set_intent_state", "awwaeawwadedd", HexDir.NORTH_EAST, OpSetIntentState)
 
         registerAction("link_intent_relay", "edeweqaq", HexDir.SOUTH_WEST, OpLinkIntentRelay)
         registerAction("open_corridor_portal", "edqqdeew", HexDir.NORTH_WEST, OpOpenCorridorPortal)
@@ -298,9 +314,41 @@ object ManifestationServer : ModInitializer {
                 return@registerGlobalReceiver
             }
 
+            // Whether the button keeps the menu open, then every input state in the menu.
+            val keepOpen: Boolean
+            val clientStates = HashMap<Int, MenuEntryState>()
+            try {
+                keepOpen = buf.readBoolean()
+                val stateCount = buf.readVarInt()
+                if (stateCount < 0 || stateCount > MAX_STATE_ENTRIES) {
+                    Manifestation.LOGGER.warn(
+                        "Manifestation dispatch: rejecting packet from {} due to invalid state count {} (max {})",
+                        player.name.string,
+                        stateCount,
+                        MAX_STATE_ENTRIES
+                    )
+                    return@registerGlobalReceiver
+                }
+                repeat(stateCount) {
+                    val entryIndex = buf.readVarInt()
+                    clientStates[entryIndex] = MenuEntryState.read(buf)
+                }
+            } catch (t: Throwable) {
+                Manifestation.LOGGER.warn(
+                    "Manifestation dispatch: rejecting packet from {} due to malformed intent state",
+                    player.name.string,
+                    t
+                )
+                return@registerGlobalReceiver
+            }
+
             // Cast execution and session writes must run on the server thread.
             server.execute {
-                val resolved = MenuSessionRegistry.resolveAndConsume(player, sessionToken)
+                val resolved = if (keepOpen) {
+                    MenuSessionRegistry.resolveKeepOpen(player, sessionToken)
+                } else {
+                    MenuSessionRegistry.resolveAndConsume(player, sessionToken)
+                }
                 val dispatch = resolved.dispatch
                 if (dispatch == null) {
                     val message = resolved.rejectMessage ?: Component.translatable("message.manifestation.menu_expired")
@@ -322,6 +370,7 @@ object ManifestationServer : ModInitializer {
                     }
                 }
                 val preservedImage = CastingImage.loadFromNbt(dispatch.image.copy(), world)
+                dispatch.session.applyClientStates(clientStates)
                 MenuActionDispatcher.dispatch(
                     player,
                     dispatch.hand,
@@ -329,7 +378,8 @@ object ManifestationServer : ModInitializer {
                     dispatch.circleContext,
                     inputs,
                     iotas,
-                    preservedImage
+                    preservedImage,
+                    dispatch.session
                 )
             }
         }

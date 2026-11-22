@@ -47,6 +47,14 @@
     },
     {
       "type": "hexcasting:pattern",
+      "op_id": "manifestation:intent_keep_open_button",
+      "anchor": "manifestation:intent_keep_open_button",
+      "input": "list, text",
+      "output": "intent",
+      "text": "hexcasting.page.manifestation.intents.intent_keep_open_button"
+    },
+    {
+      "type": "hexcasting:pattern",
       "op_id": "manifestation:intent_input",
       "anchor": "manifestation:intent_input",
       "input": "text",
@@ -100,6 +108,42 @@
       "input": "list, text",
       "output": "intent",
       "text": "hexcasting.page.manifestation.intents.intent_dropdown"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "hexcasting.page.manifestation.intents_state_intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "hexcasting.page.manifestation.intents_state_intro.2"
+    },
+    {
+      "type": "hexcasting:pattern",
+      "op_id": "manifestation:assign_intent_id",
+      "anchor": "manifestation:assign_intent_id",
+      "input": "intent, num | str",
+      "output": "intent",
+      "text": "hexcasting.page.manifestation.intents.assign_intent_id"
+    },
+    {
+      "type": "hexcasting:pattern",
+      "op_id": "manifestation:read_intent_state",
+      "anchor": "manifestation:read_intent_state",
+      "input": "num | str",
+      "output": "any",
+      "text": "hexcasting.page.manifestation.intents.read_intent_state"
+    },
+    {
+      "type": "hexcasting:pattern",
+      "op_id": "manifestation:set_intent_state",
+      "anchor": "manifestation:set_intent_state",
+      "input": "num | str, any",
+      "output": "",
+      "text": "hexcasting.page.manifestation.intents.set_intent_state"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "hexcasting.page.manifestation.intents.set_intent_state.2"
     }
   ]
 }

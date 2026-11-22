@@ -21,7 +21,8 @@ import net.minecraft.world.InteractionHand
  *
  * Copies stack and runs in its own environment now! No more messing around with copying the casting environment!
  *
- * User inputs are appended to the end of the copied stack before actioning the button.
+ * User inputs are appended to the end of the copied stack before actioning the button,
+ * unless the button reads intent state itself (Read Intent State in its pattern list).
  */
 object MenuActionDispatcher {
 
@@ -67,6 +68,7 @@ object MenuActionDispatcher {
      * @param hand = which hand is holding the casting item
          * @param source = where the menu session originated
      * @param inputs = typed input values in menu order
+     * @param session = the menu session whose intent state the cast reads and writes
      */
     @JvmStatic
     fun dispatch(
@@ -76,7 +78,8 @@ object MenuActionDispatcher {
             circleContext: MenuSessionRegistry.CircleContext?,
         inputs: List<InputDatum>,
         iotas: List<Iota>,
-        sessionImage: CastingImage
+        sessionImage: CastingImage,
+        session: MenuSession
     ) {
         if (inputs.size > MAX_INPUTS) {
             Manifestation.LOGGER.warn(
@@ -110,19 +113,22 @@ object MenuActionDispatcher {
         )
 
         val world = player.serverLevel()
-        val inputIotas = toInputIotas(inputs, world)
-        when (source) {
-            MenuPayload.DispatchSource.STAFF -> {
-                dispatchStaff(player, hand, sessionImage, inputIotas, iotas, world)
-            }
+        // Buttons that read state fetch exactly what they need instead.
+        val inputIotas = if (MenuIntentState.usesStateRead(iotas)) emptyList() else toInputIotas(inputs, world)
+        MenuSessionRegistry.withDispatch(player, session) {
+            when (source) {
+                MenuPayload.DispatchSource.STAFF -> {
+                    dispatchStaff(player, hand, sessionImage, inputIotas, iotas, world)
+                }
 
-            MenuPayload.DispatchSource.CIRCLE -> {
-                dispatchCircle(player, hand, circleContext, sessionImage, inputIotas, iotas, world)
-            }
+                MenuPayload.DispatchSource.CIRCLE -> {
+                    dispatchCircle(player, hand, circleContext, sessionImage, inputIotas, iotas, world)
+                }
 
-            // doing this as a fallback
-            MenuPayload.DispatchSource.PACKAGED_ITEM -> {
-                dispatchWithMenuEnv(player, hand, sessionImage, inputIotas, iotas, world)
+                // doing this as a fallback
+                MenuPayload.DispatchSource.PACKAGED_ITEM -> {
+                    dispatchWithMenuEnv(player, hand, sessionImage, inputIotas, iotas, world)
+                }
             }
         }
     }
