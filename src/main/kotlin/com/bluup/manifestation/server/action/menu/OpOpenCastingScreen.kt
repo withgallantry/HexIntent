@@ -7,7 +7,7 @@ import at.petrak.hexcasting.api.mod.HexTags
 import at.petrak.hexcasting.common.msgs.MsgOpenSpellGuiS2C
 import at.petrak.hexcasting.xplat.IXplatAbstractions
 import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
-import com.bluup.manifestation.server.splinter.SplinterCastEnv
+import com.bluup.manifestation.server.splinter.SplinterEnvironment
 import net.fabricmc.fabric.api.entity.FakePlayer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
@@ -17,7 +17,7 @@ object OpOpenCastingScreen : ConstMediaAction {
 
     override fun execute(args: List<Iota>, env: CastingEnvironment): List<Iota> {
         val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresCasterWill()
-        if (caster is FakePlayer || env is SplinterCastEnv) {
+        if (caster is FakePlayer || env is SplinterEnvironment) {
             throw MishapRequiresCasterWill()
         }
 

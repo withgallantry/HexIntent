@@ -510,7 +510,8 @@ object ManifestationServer : ModInitializer {
 
     @JvmStatic
     fun sendHexTrailTo(
-        player: ServerPlayer?,
+        level: ServerLevel,
+        sourceId: UUID,
         position: net.minecraft.world.phys.Vec3,
         colorStart: net.minecraft.world.phys.Vec3,
         colorEnd: net.minecraft.world.phys.Vec3,
@@ -518,14 +519,12 @@ object ManifestationServer : ModInitializer {
         trailId: Long,
         particleType: Int
     ) {
-        val source = player ?: return
-        val level = source.serverLevel()
         val radius = 128.0
         for (other in level.server.playerList.players) {
             if (other.serverLevel() == level && other.position().distanceTo(position) <= radius) {
                 val buf = PacketByteBufs.create()
                 buf.writeUtf(level.dimension().location().toString())
-                buf.writeUUID(source.uuid)
+                buf.writeUUID(sourceId)
                 buf.writeLong(trailId)
                 buf.writeDouble(position.x)
                 buf.writeDouble(position.y)
@@ -545,14 +544,14 @@ object ManifestationServer : ModInitializer {
 
     @JvmStatic
     fun sendEquationCloudTo(
-        player: ServerPlayer,
+        level: ServerLevel,
+        sourceId: UUID,
         origin: net.minecraft.world.phys.Vec3,
         cloudId: Long,
         equation: EquationParticleIota,
         followEntityId: Int? = null,
         followOffset: net.minecraft.world.phys.Vec3? = null
     ) {
-        val level = player.serverLevel()
         val radius = 128.0
         var recipients = 0
         for (other in level.server.playerList.players) {
@@ -562,7 +561,7 @@ object ManifestationServer : ModInitializer {
 
             val buf = PacketByteBufs.create()
             buf.writeUtf(level.dimension().location().toString())
-            buf.writeUUID(player.uuid)
+            buf.writeUUID(sourceId)
             buf.writeLong(cloudId)
             buf.writeDouble(origin.x)
             buf.writeDouble(origin.y)
@@ -612,8 +611,8 @@ object ManifestationServer : ModInitializer {
         if (ManifestationConfig.splinterDebugSliceTelemetry()) {
             if (recipients == 0) {
                 Manifestation.LOGGER.warn(
-                    "Equation cloud send had no recipients: sourcePlayer={}, dim={}, id={}, origin=({}, {}, {}), radius={}",
-                    player.name.string,
+                    "Equation cloud send had no recipients: source={}, dim={}, id={}, origin=({}, {}, {}), radius={}",
+                    sourceId,
                     level.dimension().location(),
                     cloudId,
                     origin.x,
@@ -623,8 +622,8 @@ object ManifestationServer : ModInitializer {
                 )
             } else {
                 Manifestation.LOGGER.warn(
-                    "Equation cloud sent: sourcePlayer={}, dim={}, id={}, recipients={}, points={}, anim={}, speed={}, duration={}",
-                    player.name.string,
+                    "Equation cloud sent: source={}, dim={}, id={}, recipients={}, points={}, anim={}, speed={}, duration={}",
+                    sourceId,
                     level.dimension().location(),
                     cloudId,
                     recipients,

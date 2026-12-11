@@ -23,8 +23,6 @@ import com.bluup.manifestation.common.ManifestationNetworking
 import com.bluup.manifestation.server.KotlinNbtCompat
 import com.bluup.manifestation.server.ManifestationConfig
 import com.bluup.manifestation.server.block.SplinterCasterBlock
-import com.mojang.authlib.GameProfile
-import net.fabricmc.fabric.api.entity.FakePlayer
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
@@ -39,6 +37,7 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.Vec3
 import java.util.UUID
 
@@ -68,7 +67,6 @@ object SplinterRuntime {
     private const val SAME_POSITION_EPSILON = 1.0e-8
     private const val SPLINTER_SUMMON_DUST_COST = 5L
     private const val SPLINTER_MOVE_MEDIA_COST = MediaConstants.DUST_UNIT / 500L
-    private const val CIRCLE_CASTER_NAME = "Manifestation Circle"
     private const val LARGE_LIST_STALE_CLEANUP_TICKS = 20L * 60L * 10L
 
     internal fun applyCastResultToVm(
@@ -100,18 +98,18 @@ object SplinterRuntime {
 
     fun prepareSummon(
         env: CastingEnvironment,
-        caster: ServerPlayer,
+        owner: SplinterOwner,
         position: Vec3,
         delayTicks: Long,
         payload: List<Iota>,
         sourceImage: CastingImage
     ): PendingSummon {
-        return prepareSummonInternal(env, caster, position, delayTicks, payload, sourceImage, null, null)
+        return prepareSummonInternal(env, owner, position, delayTicks, payload, sourceImage, null, null)
     }
 
     fun prepareAnchoredSummon(
         env: CastingEnvironment,
-        caster: ServerPlayer,
+        owner: SplinterOwner,
         position: Vec3,
         delayTicks: Long,
         payload: List<Iota>,
@@ -121,7 +119,7 @@ object SplinterRuntime {
     ): PendingSummon {
         return prepareSummonInternal(
             env,
-            caster,
+            owner,
             position,
             delayTicks,
             payload,
@@ -132,14 +130,14 @@ object SplinterRuntime {
     }
 
     fun requestPostCompletionRenew(
-        env: SplinterCastEnv,
-        caster: ServerPlayer,
+        env: SplinterEnvironment,
         position: Vec3,
         delayTicks: Long,
         sourceImage: CastingImage
     ): Long {
-        val store = SplinterStateStore.get(caster.server)
-        val source = store.get(caster.uuid, env.sourceSplinterId)
+        val owner = env.splinterOwner
+        val store = SplinterStateStore.get(owner.server)
+        val source = store.get(owner.id, env.sourceSplinterId)
             ?: throw IllegalStateException("missing_source_splinter")
 
         if (source.anchorPosition != null
@@ -148,18 +146,18 @@ object SplinterRuntime {
             throw IllegalStateException("anchored_relocation")
         }
 
-        val sameDim = source.dimensionId == caster.serverLevel().dimension().location().toString()
+        val sameDim = source.dimensionId == owner.dimensionId
         val samePos = source.position.distanceToSqr(position) <= SAME_POSITION_EPSILON
         val currentPendingPos = source.pendingRenewPosition
         val pendingAlreadyMoves = currentPendingPos != null &&
             !(sameDim && source.position.distanceToSqr(currentPendingPos) <= SAME_POSITION_EPSILON)
         val mediaCost = if (!pendingAlreadyMoves && !(sameDim && samePos)) SPLINTER_MOVE_MEDIA_COST else 0L
 
-        validateRavenmindForPersistence(extractRavenmind(sourceImage), caster)
+        validateRavenmindForPersistence(extractRavenmind(sourceImage), owner)
 
         source.pendingRenewPosition = position
         source.pendingRenewDelayTicks = delayTicks.coerceAtLeast(0L)
-        source.pendingRenewRequestedGameTime = caster.serverLevel().gameTime
+        source.pendingRenewRequestedGameTime = owner.level.gameTime
         store.markDirty()
         markOwnerDirty(source.owner)
 
@@ -171,10 +169,6 @@ object SplinterRuntime {
     fun circleOwnerId(dimensionId: String, blockPos: BlockPos): UUID {
         val raw = "manifestation:circle:$dimensionId:${blockPos.x},${blockPos.y},${blockPos.z}"
         return UUID.nameUUIDFromBytes(raw.toByteArray(Charsets.UTF_8))
-    }
-
-    fun circleCasterFor(level: ServerLevel, ownerId: UUID): ServerPlayer {
-        return FakePlayer.get(level, GameProfile(ownerId, CIRCLE_CASTER_NAME))
     }
 
     fun hasAnchoredSplinterAt(server: MinecraftServer, dimensionId: String, blockPos: BlockPos): Boolean {
@@ -286,7 +280,7 @@ object SplinterRuntime {
 
     private fun prepareSummonInternal(
         env: CastingEnvironment,
-        caster: ServerPlayer,
+        splinterOwner: SplinterOwner,
         position: Vec3,
         delayTicks: Long,
         payload: List<Iota>,
@@ -294,14 +288,14 @@ object SplinterRuntime {
         anchorPosition: Vec3?,
         circleImpetusPos: Vec3?
     ): PendingSummon {
-        val store = SplinterStateStore.get(caster.server)
-        val owner = caster.uuid
+        val store = SplinterStateStore.get(splinterOwner.server)
+        val owner = splinterOwner.id
         if (IotaType.isTooLargeToSerialize(payload)) {
             throw IllegalArgumentException("payload_too_large")
         }
-        val sourceSplinterId = (env as? SplinterCastEnv)?.sourceSplinterId
+        val sourceSplinterId = (env as? SplinterEnvironment)?.sourceSplinterId
         val summonPos = position
-        val castAt = caster.serverLevel().gameTime + delayTicks.coerceAtLeast(0L)
+        val castAt = splinterOwner.level.gameTime + delayTicks.coerceAtLeast(0L)
         var resolvedAnchorPosition = anchorPosition
         var resolvedCircleImpetusPos = circleImpetusPos
 
@@ -328,24 +322,24 @@ object SplinterRuntime {
             ) {
                 throw IllegalStateException("anchored_relocation")
             }
-            val sameDim = source.dimensionId == caster.serverLevel().dimension().location().toString()
+            val sameDim = source.dimensionId == splinterOwner.dimensionId
             val samePos = source.position.distanceToSqr(summonPos) <= SAME_POSITION_EPSILON
             if (sameDim && samePos) 0L else SPLINTER_MOVE_MEDIA_COST
         }
 
         val payloadTags = payload.mapNotNull { iota ->
-            throwIfOtherTrueNameEmbedded(iota, caster)
+            throwIfOtherTrueNameEmbedded(iota, splinterOwner.player)
             val serialized = IotaType.serialize(iota)
             if (serialized is CompoundTag) serialized.copy() else null
         }.toMutableList()
 
         val inheritedRavenmind = extractRavenmind(sourceImage)
-        validateRavenmindForPersistence(inheritedRavenmind, caster)
+        validateRavenmindForPersistence(inheritedRavenmind, splinterOwner)
 
         val record = SplinterStateStore.SplinterRecord(
             id = UUID.randomUUID(),
             owner = owner,
-            dimensionId = caster.serverLevel().dimension().location().toString(),
+            dimensionId = splinterOwner.dimensionId,
             position = summonPos,
             anchorPosition = resolvedAnchorPosition,
             circleImpetusPos = resolvedCircleImpetusPos,
@@ -701,7 +695,7 @@ object SplinterRuntime {
         }
 
         val owner = if (record.circleImpetusPos != null) {
-            circleCasterFor(level, ownerId)
+            SplinterOwner(ownerId, level, null)
         } else {
             val online = server.playerList.getPlayer(ownerId) ?: return SliceResult(
                 status = SliceStatus.REMOVE,
@@ -715,22 +709,23 @@ object SplinterRuntime {
                 afterContinuationFrameCount = record.lastObservedContinuationSize ?: 0,
                 completed = false
             )
-            online
+            SplinterOwner.of(online)
         }
 
-        val env = if (record.circleImpetusPos != null) {
+        val impetusVec = record.circleImpetusPos
+        val env: CastingEnvironment = if (impetusVec != null) {
             CircleSplinterCastEnv(
-                owner,
+                level,
                 record.castingHand,
                 record.position,
                 record.id,
-                BlockPos.containing(record.circleImpetusPos!!.x, record.circleImpetusPos!!.y, record.circleImpetusPos!!.z),
-                record.ambitRadius,
-                record.includeCasterRange
+                ownerId,
+                BlockPos.containing(impetusVec.x, impetusVec.y, impetusVec.z),
+                record.ambitRadius
             )
         } else {
             SplinterCastEnv(
-                owner,
+                owner.player!!,
                 record.castingHand,
                 record.position,
                 record.id,
@@ -743,7 +738,7 @@ object SplinterRuntime {
         var continuation: SpellContinuation
 
         if (!record.started) {
-            val payload = deserializePayload(record, level, owner)
+            val payload = deserializePayload(record, level, owner.player)
             if (payload.isEmpty()) {
                 return SliceResult(
                     status = SliceStatus.DONE,
@@ -759,7 +754,7 @@ object SplinterRuntime {
                 )
             }
 
-            startingImage = buildStartingImage(validatedRavenmindForExecution(record.ravenmindTag, level, owner))
+            startingImage = buildStartingImage(validatedRavenmindForExecution(record.ravenmindTag, level, owner.player))
             val initial = buildInitialContinuation(payload)
                 ?: return SliceResult(
                     status = SliceStatus.DONE,
@@ -871,7 +866,7 @@ object SplinterRuntime {
         val frameContext = ManifestationSplinterFrameContext.Context(
             splinterId = record.id,
             ownerId = record.owner,
-            ownerPlayer = owner,
+            ownerPlayer = owner.player,
             level = level,
             state = store,
             debugTelemetry = ManifestationConfig.splinterDebugSliceTelemetry(),
@@ -932,7 +927,7 @@ object SplinterRuntime {
             val conversionResult = convertUnsafeLargeForEachOrNull(
                 store = store,
                 level = level,
-                owner = owner,
+                owner = owner.player,
                 record = record,
                 continuation = continuation,
                 serializedTags = nextContinuationTags
@@ -1037,7 +1032,7 @@ object SplinterRuntime {
     private fun convertUnsafeLargeForEachOrNull(
         store: SplinterStateStore,
         level: ServerLevel,
-        owner: ServerPlayer,
+        owner: ServerPlayer?,
         record: SplinterStateStore.SplinterRecord,
         continuation: SpellContinuation,
         serializedTags: MutableList<CompoundTag>
@@ -1234,7 +1229,7 @@ object SplinterRuntime {
 
     private fun serializeIotasOrNull(
         iotas: Iterable<Iota>,
-        owner: ServerPlayer
+        owner: ServerPlayer?
     ): MutableList<CompoundTag>? {
         val out = mutableListOf<CompoundTag>()
         for (iota in iotas) {
@@ -1355,7 +1350,7 @@ object SplinterRuntime {
     private fun deserializePayload(
         record: SplinterStateStore.SplinterRecord,
         level: ServerLevel,
-        owner: ServerPlayer
+        owner: ServerPlayer?
     ): MutableList<Iota> {
         val payload = mutableListOf<Iota>()
         for (tag in record.payloadTags) {
@@ -1604,25 +1599,25 @@ object SplinterRuntime {
         return CastingImage().copy(userData = userData)
     }
 
-    internal fun throwIfOtherTrueNameEmbedded(iota: Iota, caster: ServerPlayer) {
+    internal fun throwIfOtherTrueNameEmbedded(iota: Iota, caster: Player?) {
         val trueName = MishapOthersName.getTrueNameFromDatum(iota, caster)
         if (trueName != null) {
             throw MishapOthersName(trueName)
         }
     }
 
-    private fun validateRavenmindForPersistence(ravenmind: CompoundTag?, caster: ServerPlayer) {
+    private fun validateRavenmindForPersistence(ravenmind: CompoundTag?, owner: SplinterOwner) {
         if (ravenmind == null) {
             return
         }
-        val decoded = IotaType.deserialize(ravenmind.copy(), caster.serverLevel()) ?: return
-        throwIfOtherTrueNameEmbedded(decoded, caster)
+        val decoded = IotaType.deserialize(ravenmind.copy(), owner.level) ?: return
+        throwIfOtherTrueNameEmbedded(decoded, owner.player)
     }
 
     private fun validatedRavenmindForExecution(
         ravenmind: CompoundTag?,
         level: ServerLevel,
-        caster: ServerPlayer
+        caster: ServerPlayer?
     ): CompoundTag? {
         if (ravenmind == null) {
             return null

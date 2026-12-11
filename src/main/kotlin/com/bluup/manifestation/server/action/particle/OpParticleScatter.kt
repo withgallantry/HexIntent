@@ -8,9 +8,7 @@ import at.petrak.hexcasting.api.casting.iota.Iota
 import at.petrak.hexcasting.api.casting.iota.ListIota
 import at.petrak.hexcasting.api.casting.iota.Vec3Iota
 import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
-import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import net.minecraft.core.particles.DustParticleOptions
-import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector3f
 
@@ -38,8 +36,7 @@ object OpParticleScatter : ConstMediaAction {
             )
         }
 
-        val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresCasterWill()
-        val level = caster.serverLevel()
+        val level = env.world
 
         for (entry in points) {
             val parsed = parseEntry(entry)

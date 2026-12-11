@@ -355,7 +355,7 @@ data class ManifestationExternalizedForEachFrame(
         private fun deserializeTagListToIotasOrNull(
             tags: List<CompoundTag>,
             level: ServerLevel,
-            owner: net.minecraft.server.level.ServerPlayer
+            owner: net.minecraft.server.level.ServerPlayer?
         ): MutableList<Iota>? {
             val out = mutableListOf<Iota>()
             for (tag in tags) {
@@ -376,7 +376,7 @@ data class ManifestationExternalizedForEachFrame(
 
         private fun serializeIotasOrNull(
             iotas: Iterable<Iota>,
-            owner: net.minecraft.server.level.ServerPlayer
+            owner: net.minecraft.server.level.ServerPlayer?
         ): MutableList<CompoundTag>? {
             val out = mutableListOf<CompoundTag>()
             for (iota in iotas) {
@@ -403,7 +403,7 @@ data class ManifestationExternalizedForEachFrame(
             listId: UUID,
             index: Int,
             level: ServerLevel,
-            owner: net.minecraft.server.level.ServerPlayer,
+            owner: net.minecraft.server.level.ServerPlayer?,
             accessGameTime: Long
         ): Iota? {
             if (index < 0) {
@@ -429,7 +429,7 @@ data class ManifestationExternalizedForEachFrame(
             start: Int,
             count: Int,
             level: ServerLevel,
-            owner: net.minecraft.server.level.ServerPlayer,
+            owner: net.minecraft.server.level.ServerPlayer?,
             accessGameTime: Long
         ): MutableList<Iota>? {
             if (count < 0 || start < 0) {

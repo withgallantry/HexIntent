@@ -13,10 +13,9 @@ import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughMedia
 import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
 import com.bluup.manifestation.server.mishap.MishapRequiresSplinterWill
 import com.bluup.manifestation.server.mishap.MishapSplinterRenewDisabled
-import com.bluup.manifestation.server.splinter.SplinterCastEnv
+import com.bluup.manifestation.server.splinter.SplinterEnvironment
 import com.bluup.manifestation.server.splinter.SplinterRuntime
 import com.bluup.manifestation.server.splinter.SplinterStateStore
-import net.minecraft.server.level.ServerPlayer
 
 object OpRenewSplinter : Action {
     override fun operate(
@@ -24,7 +23,7 @@ object OpRenewSplinter : Action {
         image: CastingImage,
         continuation: SpellContinuation
     ): OperationResult {
-        val splinterEnv = env as? SplinterCastEnv ?: throw MishapRequiresSplinterWill()
+        val splinterEnv = env as? SplinterEnvironment ?: throw MishapRequiresSplinterWill()
         val stack = image.stack.toMutableList()
         if (stack.size < 2) {
             throw MishapNotEnoughArgs(2, stack.size)
@@ -56,15 +55,15 @@ object OpRenewSplinter : Action {
             throw MishapInvalidIota.ofType(posIota, 1, "vector")
         }
 
-        val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresSplinterWill()
-        val sourceRecord = SplinterStateStore.get(caster.server).get(caster.uuid, splinterEnv.sourceSplinterId)
+        val owner = splinterEnv.splinterOwner
+        val sourceRecord = SplinterStateStore.get(owner.server).get(owner.id, splinterEnv.sourceSplinterId)
             ?: throw MishapRequiresSplinterWill()
         if (!sourceRecord.allowRenew) {
             throw MishapSplinterRenewDisabled()
         }
 
         val mediaCost = try {
-            SplinterRuntime.requestPostCompletionRenew(splinterEnv, caster, summonPos, delayTicks, image)
+            SplinterRuntime.requestPostCompletionRenew(splinterEnv, summonPos, delayTicks, image)
         } catch (e: IllegalStateException) {
             if (e.message == "anchored_relocation") {
                 throw MishapInvalidIota.ofType(posIota, 1, "vector equal to splinter anchor")

@@ -17,8 +17,6 @@ import com.bluup.manifestation.Manifestation
 import com.bluup.manifestation.server.ManifestationConfig
 import com.bluup.manifestation.server.ManifestationServer
 import com.bluup.manifestation.server.iota.EquationParticleIota
-import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
-import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
 
@@ -159,12 +157,12 @@ object OpEquationHexCloud : Action {
             )
         }
 
-        val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresCasterWill()
+        val source = VisualSource.resolve(env)
         if (debugTelemetry) {
             Manifestation.LOGGER.warn(
-                "Equation cloud executed: caster={}, dim={}, id={}, origin=({}, {}, {}), points={}, usesTime={}, followEntityId={}",
-                caster.name.string,
-                caster.serverLevel().dimension().location(),
+                "Equation cloud executed: source={}, dim={}, id={}, origin=({}, {}, {}), points={}, usesTime={}, followEntityId={}",
+                source.id,
+                source.level.dimension().location(),
                 cloudId,
                 origin.x,
                 origin.y,
@@ -175,7 +173,8 @@ object OpEquationHexCloud : Action {
             )
         }
         ManifestationServer.sendEquationCloudTo(
-            caster,
+            source.level,
+            source.id,
             origin,
             cloudId,
             equation,
