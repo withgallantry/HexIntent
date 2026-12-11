@@ -22,13 +22,6 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
 
-/**
- * Stack shape on entry (top -> bottom):
- *   id (number)
- *   equation particle iota
- *   origin vector OR anchor entity
- *   optional offset vector under anchor entity (entity form only)
- */
 object OpEquationHexCloud : Action {
     private const val MAX_ANCHOR_OFFSET_BLOCKS = 16.0
     private const val MAX_ANCHOR_OFFSET_SQ = MAX_ANCHOR_OFFSET_BLOCKS * MAX_ANCHOR_OFFSET_BLOCKS
@@ -74,8 +67,6 @@ object OpEquationHexCloud : Action {
             is EntityIota -> {
                 val entity = anchorOrOffsetIota.entity
                 env.assertEntityInRange(entity)
-                // I might get rid of offset. Got this weird bug where the cloud render jumps. I suspect it's offset related but it's hard to properly debug. 
-                // so more defensive codign it is!
                 val offset = if (stack.isNotEmpty() && stack[stack.lastIndex] is Vec3Iota) {
                     val maybeOffset = (stack[stack.lastIndex] as Vec3Iota).vec3
                     if (maybeOffset.lengthSqr() <= MAX_ANCHOR_OFFSET_SQ) {

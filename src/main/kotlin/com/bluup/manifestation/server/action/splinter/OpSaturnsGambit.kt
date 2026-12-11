@@ -18,10 +18,6 @@ import com.bluup.manifestation.server.splinter.SplinterCastEnv
 import com.bluup.manifestation.server.splinter.SplinterRuntime
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Stack shape on entry (top -> bottom):
- *   pattern list
- */
 object OpSaturnsGambit : Action {
     override fun operate(
         env: CastingEnvironment,
@@ -51,8 +47,6 @@ object OpSaturnsGambit : Action {
                 image
             )
         } catch (e: IllegalStateException) {
-            // Even though we try to hide it's a splinter under the hood, we can't have it silently failing so better to throw a mishap.
-            // TODO: Look at changing this in the future.
             if (e.message == "too_many_splinters") {
                 val configured = ManifestationConfig.splinterMaxActivePerOwner()
                 val expected = if (configured < 0) {

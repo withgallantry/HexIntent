@@ -27,15 +27,6 @@ import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock
 import net.minecraft.world.level.block.state.properties.AttachFace
 import net.minecraft.world.phys.Vec3
 
-/**
- * Link intent relay to target position.
- *
- * Stack shape on entry (top -> bottom):
- *   signal strength (optional; 1..15)
- *   target vector
- *   relay face vector
- *   relay support vector
- */
 object OpLinkIntentRelay : Action {
     override fun operate(
         env: CastingEnvironment,

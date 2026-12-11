@@ -29,11 +29,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Client entrypoint. Runs on every client, both connected-to-dedicated-server
- * and singleplayer.
- *
- */
 public final class ManifestationClient implements ClientModInitializer {
 
     private static final int MAX_STATE_UPDATES = 1024;
@@ -98,7 +93,6 @@ public final class ManifestationClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(
                 ManifestationNetworking.SHOW_MENU_S2C,
                 (client, handler, buf, responseSender) -> {
-                    // Decode on the networking thread - it's cheap and pure.
                     final MenuPayload payload;
                     try {
                         payload = MenuPayload.read(buf);
@@ -108,7 +102,6 @@ public final class ManifestationClient implements ClientModInitializer {
                         return;
                     }
 
-                    // But open the screen on the render thread.
                     client.execute(() -> openMenu(client, payload));
                 }
         );
@@ -135,7 +128,6 @@ public final class ManifestationClient implements ClientModInitializer {
                     }
 
                     client.execute(() -> {
-                        // Only the menu these updates were written for; stale ones are dropped.
                         if (client.screen instanceof MenuScreen screen && screen.sessionToken().equals(token)) {
                             screen.applyStateUpdates(updates);
                         }
@@ -168,16 +160,12 @@ public final class ManifestationClient implements ClientModInitializer {
             state.clear();
         }
 
-        // A menu already on screen is replaced rather than kept: opening a menu
-        // replaces the server session, so the old screen could no longer
-        // dispatch. This is also how an Intent Button rebuilds its own menu.
         if (state.isActive()) {
             Manifestation.LOGGER.debug(
                     "Manifestation: menu arrived while another is active; replacing it.");
         }
 
         InteractionHand hand = payload.hand();
-        // Swap screens first: the old MenuScreen clears the active state as it is removed.
         mc.setScreen(new MenuScreen(payload, hand));
         state.open(payload, hand);
     }

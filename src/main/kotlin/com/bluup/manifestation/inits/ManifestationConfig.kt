@@ -9,9 +9,6 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption
 
-/**
- * Minimal JSON config for server-side Manifestation behavior.
- */
 object ManifestationConfig {
     private const val DEFAULT_MENU_STYLE = "modern"
     private const val CLASSIC_MENU_STYLE = "classic"
@@ -229,7 +226,6 @@ object ManifestationConfig {
         )
     }
 
-    /** Client-side: draw intent menus in the original (pre-shader) style. */
     fun classicMenus(): Boolean = menuStyle == CLASSIC_MENU_STYLE
 
     fun menuOpenLoopWindowMs(): Long = menuLoopWindowMs
@@ -401,7 +397,6 @@ object ManifestationConfig {
         }
         val resolvedTuning = SplinterPerformanceTuning.resolveTuning(resolvedPreset, effectiveAdvanced)
 
-        // Gson can hand back null for a non-null Kotlin field when the JSON says null.
         val styleRaw = (raw.menuStyle as String?)?.trim()?.lowercase()
         val menuStyleSanitized = if (styleRaw == CLASSIC_MENU_STYLE) CLASSIC_MENU_STYLE else DEFAULT_MENU_STYLE
 
@@ -503,7 +498,6 @@ object ManifestationConfig {
             preset = resolvedPreset,
             advanced = effectiveAdvanced,
             resolvedTuning = resolvedTuning,
-            // A config written before menuStyle existed is rewritten once so the option shows up in the file.
             shouldRewrite = inferredCustomFromLegacy || presetFallbackUsed || legacyAdvancedTopLevelPresent ||
                 (loaded != null && "menuStyle" !in presentKeys)
         )

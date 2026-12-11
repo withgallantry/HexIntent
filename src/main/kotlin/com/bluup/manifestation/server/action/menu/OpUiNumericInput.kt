@@ -7,13 +7,6 @@ import at.petrak.hexcasting.api.casting.iota.Iota
 import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
 import com.bluup.manifestation.server.iota.UiNumericInputIota
 
-/**
- * Constructor operator for typed numeric text input entries.
- *
- * Stack shape on entry (top -> bottom):
- *   label
- *   current
- */
 object OpUiNumericInput : ConstMediaAction {
     override val argc = 2
 

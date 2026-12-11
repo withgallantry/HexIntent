@@ -11,13 +11,6 @@ import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Destroy manifestation blocks in a radius around a center vector.
- *
- * Stack shape on entry (top -> bottom):
- *   radius
- *   center vector
- */
 object OpDestroyManifestation : ConstMediaAction {
     override val argc = 2
 
@@ -54,7 +47,6 @@ object OpDestroyManifestation : ConstMediaAction {
                         continue
                     }
 
-                    // Manifestation cleanup must work even inside claimed chunks.
                     world.removeBlock(candidate, false)
                 }
             }

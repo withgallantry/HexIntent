@@ -12,11 +12,6 @@ import net.fabricmc.fabric.api.entity.FakePlayer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
 
-/**
- * Opens HexCasting's spell drawing UI for the casting hand.
- *
- * This is player-only and cannot be invoked by splinter environments.
- */
 object OpOpenCastingScreen : ConstMediaAction {
     override val argc = 0
 

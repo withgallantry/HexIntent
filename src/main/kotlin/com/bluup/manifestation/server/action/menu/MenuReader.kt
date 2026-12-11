@@ -22,26 +22,6 @@ import com.bluup.manifestation.server.iota.UiSliderIota
 import com.bluup.manifestation.server.mishap.MishapDuplicateIntentId
 import net.minecraft.network.chat.Component
 
-/**
- * Shared iota-reading logic for the two menu operators.
- *
- * Error policy:
- *   * Title wrong type / missing               -> hard mishap (MishapInvalidIota)
- *   * Outer entry-list wrong type / missing    -> hard mishap
- *   * Individual malformed entry               -> skip, keep going
- *
- * Entry model:
- *   * UiButtonIota(label, actions)
- *   * UiInputIota(label)
- *   * UiNumericInputIota(label, current)
- *   * UiSliderIota(label, min, max, current?)
- *   * UiCheckboxIota(label, checked)
- *   * UiSelectListIota(label, options, maxRows, multi)
- *   * UiDropdownIota(label, options)
- *   * UiSectionIota(label)
- *   * UiIdentifiedIota(id, intent)  -> the intent, with a custom state ID
- *
- */
 internal object MenuReader {
 
     data class ReadResult(val title: Component, val entries: List<MenuEntry>)
@@ -51,7 +31,6 @@ internal object MenuReader {
             throw MishapNotEnoughArgs(2, stack.size)
         }
 
-        // Contract: stack top is title, item below is entry list.
         val titleIota = stack.removeAt(stack.lastIndex)
         val buttonsIota = stack.removeAt(stack.lastIndex)
 
@@ -61,7 +40,6 @@ internal object MenuReader {
                 "MenuReader: buttons slot is NOT a ListIota — it is {}. Mishapping.",
                 buttonsIota::class.simpleName
             )
-            // Restore original order before throwing.
             stack.add(buttonsIota)
             stack.add(titleIota)
             throw MishapInvalidIota.ofType(buttonsIota, 1, "list")
@@ -95,12 +73,6 @@ internal object MenuReader {
         return ReadResult(title, assignStateIds(entries, explicitIds, positions))
     }
 
-    /**
-     * Every intent gets an ID: its custom one, or else its position in the
-     * intent list. Custom IDs win: if another intent's custom ID equals this
-     * intent's position, this intent has no ID until it is given a custom one.
-     * Two intents with the same custom ID is a hex bug, so it mishaps.
-     */
     private fun assignStateIds(
         entries: List<MenuEntry>,
         explicitIds: List<MenuStateId?>,

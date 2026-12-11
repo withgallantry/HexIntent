@@ -131,7 +131,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         int resolvedTintColor = blockEntity.samplePortalTintColor(tintTime, tintSamplePos);
         int resolvedAccentTint = makePortalAccentTint(resolvedTintColor);
 
-        // Base structural palette.
         int stableRimOuterColour = mixRgb(frameColor, midColor, 0.28f);
         int stableRimInnerColour = highlightColor;
         int stableEdgeVeilColour = mixRgb(midColor, stableBasePortalColour, 0.30f);
@@ -142,7 +141,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         int stableCollapseColour = mixRgb(highlightColor, frameColor, 0.36f);
         int membraneTintColour = mixRgb(stableBasePortalColour, resolvedTintColor, 0.72f);
 
-        // Pigment should lead the outside shell color; keep only a light structural blend-in.
         int rimOuterColour = mixRgb(stableRimOuterColour, resolvedTintColor, 0.74f);
         int rimInnerColour = mixRgb(stableRimInnerColour, resolvedTintColor, 0.70f);
         int edgeVeilColour = mixRgb(stableEdgeVeilColour, resolvedTintColor, 0.68f);
@@ -152,7 +150,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         int glyphInnerColour = mixRgb(stableGlyphInnerColour, resolvedTintColor, 0.74f);
         int collapseColour = mixRgb(stableCollapseColour, resolvedTintColor, 0.70f);
 
-        // Internal membrane still receives the strongest tint influence.
         int internalAccentColour = mixRgb(0x180410, resolvedAccentTint, 0.86f);
 
         if (blockEntity.isPermanentFrameMode()) {
@@ -188,7 +185,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
             return;
         }
 
-        // Jagged tear around portal. This took a lot to get looking so so lol.
         drawPortalTear(poseStack, portalVc, Z_EPSILON, envelope, scale, time);
         drawPortalTear(poseStack, portalVc, -Z_EPSILON, envelope, scale, time + 1.7f);
         drawMembraneTint(poseStack, fxVc, packedLight, envelope, scale, time, 0, membraneTintColour);
@@ -318,8 +314,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         float previousHalfWidth = resolvePermanentOpeningHalfWidth(previousAge);
         float currentPatchProgress = resolvePermanentPatchProgress(activationAge);
         float previousPatchProgress = resolvePermanentPatchProgress(previousAge);
-        // Reintroduce close-phase rim fade, but keep it constrained so replacement collapse
-        // does not flash a full-frame outline at oblique angles.
         float transientRimReveal = 0.0f;
         if (replacementClosing) {
             float closingFade = 1.0f - Mth.clamp(collapseProgress, 0.0f, 1.0f);
@@ -1691,7 +1685,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
             tailR, tailG, tailB, 0);
     }
 
-        // Leaving this in incase I want to add it back but it wasn't great looking and I wasn't sure how to get it right.
     private void drawSideFrame(
         PoseStack poseStack,
         VertexConsumer vc,
@@ -1715,7 +1708,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         float topInset = 0.036f * envelope * scale;
         int alpha = Mth.clamp((int) ((86f + 18f * Mth.sin(time * 2.0f)) * envelope), 0, 255);
 
-        // Left side wall
         quad3dBidirectional(vc, mat4, normal,
             -halfW, -halfH + sideInset, -depth,
             -halfW, halfH - sideInset, -depth,
@@ -1728,7 +1720,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
             164, 116, 255, alpha,
             124, 84, 220, alpha);
 
-        // Right side wall
         quad3dBidirectional(vc, mat4, normal,
             halfW, -halfH + sideInset, depth,
             halfW, halfH - sideInset, depth,
@@ -1741,7 +1732,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
             164, 116, 255, alpha,
             124, 84, 220, alpha);
 
-        // Top cap
         quad3dBidirectional(vc, mat4, normal,
             -halfW + topInset, halfH, -depth,
             halfW - topInset, halfH, -depth,
@@ -1754,7 +1744,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
             176, 128, 255, alpha,
             136, 92, 232, alpha);
 
-        // Bottom cap
         quad3dBidirectional(vc, mat4, normal,
             -halfW + topInset, -halfH, depth,
             halfW - topInset, -halfH, depth,
@@ -1832,8 +1821,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
     }
 
     private void drawCollapseSpark(PoseStack poseStack, VertexConsumer vc, int light, float collapseProgress, int sparkColor) {
-        // Bright implosion spark only in the final part of collapse.
-        // I keep flip flopping on whether I like this or not but it does add a bit of extra punch to the collapse and I don't have a better idea for what to do in that moment, so here we are.
         if (collapseProgress < 0.78f || collapseProgress >= 1.0f) {
             return;
         }
@@ -1939,7 +1926,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         int b = rgb & 0xFF;
         int max = Math.max(r, Math.max(g, b));
 
-        // Very dark dyes get a stable shadow-purple accent so internal details remain visible.
         if (max < 21) {
             return 0x2E0847;
         }

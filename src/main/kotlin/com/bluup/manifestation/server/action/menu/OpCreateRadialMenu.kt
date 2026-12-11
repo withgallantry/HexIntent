@@ -16,11 +16,6 @@ import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import net.fabricmc.fabric.api.entity.FakePlayer
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Hex operator: pop (title, entries-list) and show a radial menu.
- *
- * Radial menus are button-only. Any non-button entry causes a mishap.
- */
 object OpCreateRadialMenu : Action {
 
     override fun operate(

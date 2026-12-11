@@ -10,10 +10,6 @@ import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.phys.BlockHitResult
 
-/**
- * Let the caster interact with a block, exit if successful.
- *
- */
 object OpExitIfInteracting : Action {
     override fun operate(
         env: CastingEnvironment,

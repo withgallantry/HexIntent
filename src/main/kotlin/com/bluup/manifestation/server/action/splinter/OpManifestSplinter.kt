@@ -18,12 +18,6 @@ import com.bluup.manifestation.server.splinter.SplinterCastEnv
 import com.bluup.manifestation.server.splinter.SplinterRuntime
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Stack shape on entry (top -> bottom):
- *   payload iota list
- *   delay ticks
- *   summon position
- */
 object OpManifestSplinter : Action {
     override fun operate(
         env: at.petrak.hexcasting.api.casting.eval.CastingEnvironment,

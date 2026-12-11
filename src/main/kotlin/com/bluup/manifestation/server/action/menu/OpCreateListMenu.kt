@@ -15,18 +15,6 @@ import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import net.fabricmc.fabric.api.entity.FakePlayer
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Hex operator: pop (title, buttons-list) from the stack and show the caster
- * a vertical list menu assembled from them.
- *
- * Stack shape on entry (top → bottom):
- *   title
- *   [ button, button, ... ]
- *
- * where each button is  [[pattern, pattern, ...], label] .
- *
- * Consumes its arguments. Pushes nothing back.
- */
 object OpCreateListMenu : Action {
 
     override fun operate(

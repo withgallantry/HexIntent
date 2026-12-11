@@ -1368,7 +1368,6 @@ object SplinterRuntime {
             } catch (mishap: Mishap) {
                 throw mishap
             } catch (_: Throwable) {
-                // Skip corrupt iotas and continue.
             }
         }
         return payload

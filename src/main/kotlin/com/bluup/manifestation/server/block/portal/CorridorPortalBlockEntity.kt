@@ -1,7 +1,5 @@
 package com.bluup.manifestation.server.block
 
-// This got so much bigger than I'd planned, just because I wanted it to look nice and kept adding
-
 import at.petrak.hexcasting.api.pigment.FrozenPigment
 import com.bluup.manifestation.Manifestation
 import com.bluup.manifestation.server.KotlinNbtCompat
@@ -263,7 +261,6 @@ class CorridorPortalBlockEntity(
         portalResolvedTintColor = resolvedTintRgb and 0xFFFFFF
         portalTintColorizer = colorizer
 
-        // Keep base portal and rim colors stable; renderer consumes the tint only for internal accents.
         setPortalColors(
             DEFAULT_PORTAL_BACKDROP_COLOR,
             DEFAULT_PORTAL_MID_COLOR,
@@ -812,8 +809,6 @@ class CorridorPortalBlockEntity(
         private const val TELEPORT_COOLDOWN_TICKS = 20L
         private const val EXIT_OFFSET = 0.80
         private const val TICKS_PER_DRAIN_STEP = 20L
-        // Budgets are stored in raw media, but configured as dust-equivalent input.
-        // 2 dust/sec = 20,000 media/sec at one drain step per second.
         private const val MEDIA_DRAIN_PER_STEP = 20_000L
         private const val REPLACEMENT_OPEN_DELAY_TICKS = 1L
         private const val REPLACEMENT_OPEN_GRACE_TICKS = 5L
@@ -884,8 +879,6 @@ class CorridorPortalBlockEntity(
         val targetDim = targetDimensionId ?: return false
         val target = targetPos ?: return false
 
-        // If counterpart is currently unloaded, let the loaded side drive sustain/collapse
-        // so portals cannot pause forever just because the "driver" is unloaded.
         val targetKeyResource = ResourceLocation.tryParse(targetDim)
         if (targetKeyResource != null) {
             val targetKey = ResourceKey.create(Registries.DIMENSION, targetKeyResource)

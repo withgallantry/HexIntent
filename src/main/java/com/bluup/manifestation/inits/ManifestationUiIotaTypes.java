@@ -54,7 +54,6 @@ public final class ManifestationUiIotaTypes {
                 var cAction = HexUtils.downcast(actionTag, CompoundTag.TYPE);
                 actions.add(IotaType.deserialize(cAction, world));
             }
-            // Absent on buttons saved before keep-open existed -> submit button.
             boolean keepOpen = NBTHelper.getBoolean(ctag, "keep_open");
             return new UiButtonIota(label, actions, keepOpen);
         }

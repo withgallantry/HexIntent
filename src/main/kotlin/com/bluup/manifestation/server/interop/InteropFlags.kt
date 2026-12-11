@@ -3,9 +3,6 @@ package com.bluup.manifestation.server
 import com.bluup.manifestation.Manifestation
 import net.fabricmc.loader.api.FabricLoader
 
-/**
- * Centralized compatibility feature flags for optional addon integrations.
- */
 object InteropFlags {
     @JvmField
     val HEXICAL_INTEROP: Boolean = FabricLoader.getInstance().isModLoaded("hexical")

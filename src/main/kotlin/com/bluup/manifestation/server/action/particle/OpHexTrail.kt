@@ -15,15 +15,6 @@ import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.phys.Vec3
 
-/**
- * Stack shape on entry (top -> bottom):
- *   particle type? (optional number: 0..14)
- *   id (number)
- *   transition ticks (number)
- *   color to (vec)
- *   color from (vec)
- *   position (vec)
- */
 object OpHexTrail : Action {
 
     override fun operate(

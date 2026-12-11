@@ -13,10 +13,6 @@ import com.bluup.manifestation.server.block.MindVaultBlockEntity
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 
-/**
- * Stack shape on entry (top -> bottom):
- *   mind vault position vector
- */
 object OpMindVaultCounts : ConstMediaAction {
     override val argc = 1
 

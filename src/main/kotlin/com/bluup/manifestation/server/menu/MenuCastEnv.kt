@@ -10,12 +10,6 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.phys.Vec3
 
-/**
- * Dedicated environment for delayed menu dispatches.
- *
- * Menu casts always execute in this environment instead of trying to rebuild
- * every original cast environment type on each button click.
- */
 open class MenuCastEnv(
     caster: ServerPlayer,
     private val hand: InteractionHand

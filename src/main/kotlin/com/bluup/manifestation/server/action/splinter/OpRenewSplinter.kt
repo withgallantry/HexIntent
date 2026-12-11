@@ -18,14 +18,6 @@ import com.bluup.manifestation.server.splinter.SplinterRuntime
 import com.bluup.manifestation.server.splinter.SplinterStateStore
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Splinter renew requests the next run after this splinter finishes.
- * It does not immediately replace/remove the active splinter.
- *
- * Stack shape on entry (top -> bottom):
- *   delay ticks
- *   summon position
- */
 object OpRenewSplinter : Action {
     override fun operate(
         env: at.petrak.hexcasting.api.casting.eval.CastingEnvironment,

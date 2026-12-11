@@ -148,7 +148,6 @@ public final class EquationSynthBlockEntityRenderer implements BlockEntityRender
         float scaledTime = animTime * Math.max(0.1f, speed);
         switch (preset) {
             case "static" -> {
-                // Keep rendered cloud fixed in-place.
             }
             case "bob" -> poseStack.translate(0.0, Mth.sin(scaledTime * 0.09f) * 0.08f, 0.0);
             case "pulse" -> {

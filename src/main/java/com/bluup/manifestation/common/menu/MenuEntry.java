@@ -7,33 +7,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * A single menu entry in serializable form.
- *
- * <p>Sent from server to client inside a {@link MenuPayload}. Entries can be
- * either:
- * <ul>
- *   <li>{@link Kind#BUTTON}: dispatches its action list when clicked</li>
- *   <li>{@link Kind#INPUT}: renders a text input field with this label as hint</li>
- *   <li>{@link Kind#NUMERIC_INPUT}: renders a numeric text box</li>
- *   <li>{@link Kind#SLIDER}: renders a numeric slider with min/max/current</li>
- *   <li>{@link Kind#CHECKBOX}: renders a boolean toggle and emits 1/0 on dispatch</li>
- *   <li>{@link Kind#SELECT_LIST}: renders a scrollable selectable list</li>
- *   <li>{@link Kind#DROPDOWN}: renders a non-freeform selector over rich-text options</li>
- *   <li>{@link Kind#SECTION}: renders a non-interactive section header</li>
- * </ul>
- *
- * <p>For button entries, the {@code actions} list preserves order: iotas are
- * dispatched in the sequence they were pushed when the menu was defined.
- * Copied from my original documentation that wasn't hexdoc.
- *
- * <p>Buttons are either submit buttons (close the menu on click, the original
- * behaviour) or keep-open buttons ({@link #keepOpen()}), which dispatch and
- * leave the menu up so state can be changed in place.
- *
- * <p>{@link #stateId()} is server-only bookkeeping for Read/Set Intent State.
- * It is never written to the wire, so it is always null on the client.
- */
 public final class MenuEntry {
     public enum Kind {
         BUTTON,
@@ -135,12 +108,10 @@ public final class MenuEntry {
             selectMulti, dropdownOptions, dropdownSelected, newKeepOpen, newStateId);
     }
 
-    /** Copy of this entry flagged as a keep-open button (ignored for non-buttons). */
     public MenuEntry withKeepOpen(boolean value) {
         return copy(value, stateId);
     }
 
-    /** Copy of this entry carrying its resolved state ID (server-side only). */
     public MenuEntry withStateId(@Nullable MenuStateId id) {
         return copy(keepOpen, id);
     }
@@ -310,7 +281,6 @@ public final class MenuEntry {
         return dropdownSelected;
     }
 
-    /** True for buttons that dispatch without closing the menu. */
     public boolean keepOpen() {
         return keepOpen;
     }

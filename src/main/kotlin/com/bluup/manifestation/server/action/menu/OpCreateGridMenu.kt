@@ -15,20 +15,6 @@ import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import net.fabricmc.fabric.api.entity.FakePlayer
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Hex operator: pop (columns, title, buttons-list) from the stack and show
- * the caster a grid-layout menu.
- *
- * Stack shape on entry (top → bottom):
- *   columns (number iota — will be clamped to 1..10)
- *   title
- *   [ button, button, ... ]
- *
- * Otherwise identical to OpCreateListMenu. Using a separate operator rather
- * than a columns-aware single operator keeps each trigger pattern's stack
- * contract explicit — a player looking at a pattern name can see "oh, grid,
- * so I need columns" without surprise.
- */
 object OpCreateGridMenu : Action {
 
     override fun operate(

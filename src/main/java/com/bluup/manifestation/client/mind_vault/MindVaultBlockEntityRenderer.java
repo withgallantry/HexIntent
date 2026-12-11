@@ -76,7 +76,6 @@ public final class MindVaultBlockEntityRenderer implements BlockEntityRenderer<M
 
         poseStack.pushPose();
         poseStack.translate(0.5, 0.5, 0.5);
-        // Match blockstate Y rotations exactly so overlays stay on the true front face.
         poseStack.mulPose(Axis.YP.rotationDegrees(panelYRot));
 
         try {
@@ -97,7 +96,6 @@ public final class MindVaultBlockEntityRenderer implements BlockEntityRenderer<M
                 } else {
                     slotTex = TEX_SLOT_READY;
                 }
-                // Slot icons are emissive (always FULL_BRIGHT)
                 renderSprite(buffer, poseStack, slotTex, center[0], center[1], SLOT_SIZE, Z_SLOT, LightTexture.FULL_BRIGHT);
             }
         } catch (Throwable t) {

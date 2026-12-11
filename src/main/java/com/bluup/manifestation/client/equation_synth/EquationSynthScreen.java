@@ -203,7 +203,6 @@ public final class EquationSynthScreen extends Screen {
         }
     }
 
-    // --- Shape preset modal ---
     private static class ShapePreset {
         final String name, x, y, z, pathMin, pathMax, sweepMin, sweepMax;
         ShapePreset(String name, String x, String y, String z, String pathMin, String pathMax, String sweepMin, String sweepMax) {
@@ -409,7 +408,6 @@ public final class EquationSynthScreen extends Screen {
                     return true;
                 }
             }
-            // Click outside closes modal
             if (mouseX < mx || mouseX > mx + SHAPE_MODAL_W || mouseY < my || mouseY > my + SHAPE_MODAL_H) {
                 showShapeModal = false;
                 return true;
@@ -511,7 +509,6 @@ public final class EquationSynthScreen extends Screen {
                 previewDots.clear();
                 sampleIntoPreview(this.previewConfig, animTime);
             } catch (IllegalArgumentException ignored) {
-                // Keep the last valid preview shown while the current expression is invalid.
             }
         }
 

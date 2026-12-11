@@ -78,7 +78,6 @@ object PermanentThresholdFrames {
     )
 
     fun findAt(level: BlockGetter, touchedPos: BlockPos): PermanentThresholdFrame? {
-        // Is it axes or axises? I could search this but I kinda like going with axes lol.
         val axes = arrayOf(Direction.Axis.X, Direction.Axis.Z)
         for (axis in axes) {
             val plane = if (axis == Direction.Axis.Z) touchedPos.z else touchedPos.x

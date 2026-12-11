@@ -149,7 +149,6 @@ public final class EquationCloudVisuals {
                         );
                         state.points = points;
                     } catch (IllegalArgumentException ignored) {
-                        // Not sure if this is a good idea but thought it could be why the points would sometimes vanish
                         points = state.points;
                     }
                 }
@@ -457,7 +456,6 @@ public final class EquationCloudVisuals {
                 this.spawnTick = now;
                 this.initialized = true;
             } else if (followEntityId != null && sameShape && sameFollowBinding) {
-                // Follow-bound clouds should stay entity-anchored, not packet-snapshot-anchored.
                 this.fromOrigin = this.lastResolvedOrigin;
                 this.toOrigin = this.lastResolvedOrigin;
                 this.moveStartTick = now;
@@ -542,7 +540,6 @@ public final class EquationCloudVisuals {
         }
 
         private double equationTime(float animTime) {
-            // Keep equation time local to this cloud so expressions don't jump on large world-time values.
             return Math.max(0.0, animTime - (float) spawnTick);
         }
 

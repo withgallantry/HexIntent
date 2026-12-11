@@ -52,7 +52,6 @@ public final class IntentRelayBlockEntityRenderer implements BlockEntityRenderer
         poseStack.pushPose();
         poseStack.translate(0.5, 0.5, 0.5);
 
-        // Start from a floor-facing orientation and rotate like blockstate transforms.
         if (face == AttachFace.CEILING) {
             poseStack.mulPose(Axis.XP.rotationDegrees(180.0f));
         } else if (face == AttachFace.WALL) {
@@ -60,7 +59,6 @@ public final class IntentRelayBlockEntityRenderer implements BlockEntityRenderer
         }
         poseStack.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
 
-        // Keep icon just above the relay plane to avoid z-fighting.
         poseStack.translate(0.0, -0.48, 0.0);
         poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
         poseStack.mulPose(Axis.ZP.rotationDegrees(180.0f));

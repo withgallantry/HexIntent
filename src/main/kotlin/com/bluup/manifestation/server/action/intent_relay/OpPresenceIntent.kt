@@ -10,13 +10,6 @@ import com.bluup.manifestation.server.iota.PresenceIntentIota
 import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import net.minecraft.server.level.ServerLevel
 
-/**
- * Constructor operator for presence intents.
- *
- * Stack shape on entry (top -> bottom):
- *   facing vector
- *   position vector
- */
 object OpPresenceIntent : ConstMediaAction {
     override val argc = 2
     private const val PRESENCE_COST_AMETHYST = 35L
@@ -30,7 +23,6 @@ object OpPresenceIntent : ConstMediaAction {
 
         val position = args.getVec3(0, argc)
 
-        // Presence intent target must be within caster ambit.
         env.assertVecInRange(position)
 
         val level = env.castingEntity?.level() as? ServerLevel

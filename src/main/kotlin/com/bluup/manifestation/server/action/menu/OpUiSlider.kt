@@ -7,15 +7,6 @@ import at.petrak.hexcasting.api.casting.iota.Iota
 import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
 import com.bluup.manifestation.server.iota.UiSliderIota
 
-/**
- * Constructor operator for typed UI slider entries.
- *
- * Stack shape on entry (top -> bottom):
- *   label
- *   current
- *   max
- *   min
- */
 object OpUiSlider : ConstMediaAction {
     override val argc = 4
 

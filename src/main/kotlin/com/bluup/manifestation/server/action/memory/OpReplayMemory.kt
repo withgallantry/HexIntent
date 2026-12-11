@@ -11,9 +11,6 @@ import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import com.bluup.manifestation.server.mishap.MishapRequiresMemoryCrystalInHand
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Replays a stored iota by memory id from the held Memory Crystal.
- */
 object OpReplayMemory : ConstMediaAction {
     override val argc = 1
 

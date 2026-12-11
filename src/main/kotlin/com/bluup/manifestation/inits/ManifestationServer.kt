@@ -80,10 +80,6 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.phys.Vec3
 import java.util.UUID
 
-/**
- * Server entrypoint for Manifestation.
- * Registers menu actions, UI iota types, and the menu dispatch packet handler.
- */
 object ManifestationServer : ModInitializer {
 
     private const val MAX_INPUTS = 80
@@ -146,7 +142,6 @@ object ManifestationServer : ModInitializer {
             StaffCastSoundController.clearForPlayer(newPlayer.uuid)
         })
 
-        // Push Set Intent State changes to open menus once per tick.
         ServerTickEvents.END_SERVER_TICK.register(ServerTickEvents.EndTick { server ->
             MenuSessionRegistry.flushStateUpdates(server)
         })
@@ -220,9 +215,6 @@ object ManifestationServer : ModInitializer {
         )
     }
 
-    /**
-     * Wire up the menu-dispatch packet receiver.
-     */
     private fun registerC2SReceivers() {
         ServerPlayNetworking.registerGlobalReceiver(
             ManifestationNetworking.DISPATCH_ACTION_C2S
@@ -314,7 +306,6 @@ object ManifestationServer : ModInitializer {
                 return@registerGlobalReceiver
             }
 
-            // Whether the button keeps the menu open, then every input state in the menu.
             val keepOpen: Boolean
             val clientStates = HashMap<Int, MenuEntryState>()
             try {
@@ -342,7 +333,6 @@ object ManifestationServer : ModInitializer {
                 return@registerGlobalReceiver
             }
 
-            // Cast execution and session writes must run on the server thread.
             server.execute {
                 val resolved = if (keepOpen) {
                     MenuSessionRegistry.resolveKeepOpen(player, sessionToken)
@@ -520,7 +510,7 @@ object ManifestationServer : ModInitializer {
 
     @JvmStatic
     fun sendHexTrailTo(
-        player: ServerPlayer?, // nullable for backward compat, but unused
+        player: ServerPlayer?,
         position: net.minecraft.world.phys.Vec3,
         colorStart: net.minecraft.world.phys.Vec3,
         colorEnd: net.minecraft.world.phys.Vec3,
@@ -530,7 +520,6 @@ object ManifestationServer : ModInitializer {
     ) {
         val source = player ?: return
         val level = source.serverLevel()
-        // Broadcast to all players within 32 blocks of the trail position
         val radius = 128.0
         for (other in level.server.playerList.players) {
             if (other.serverLevel() == level && other.position().distanceTo(position) <= radius) {

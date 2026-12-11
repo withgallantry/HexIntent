@@ -46,7 +46,6 @@ class IntentRelayBlockEntity(
     private var redstoneMode: Boolean = false
     private var displayedItem: ItemStack = ItemStack.EMPTY
 
-    // Active visual lifecycle.
     private var activeFallbackUntilGameTime: Long = 0L
     private var deactivateAfterAnimationGameTime: Long = 0L
     private var trackingEnabled: Boolean = false
@@ -358,9 +357,6 @@ class IntentRelayBlockEntity(
 
     override fun setLevel(level: net.minecraft.world.level.Level) {
         super.setLevel(level)
-        // Do not mutate blockstate during block-entity attach/chunk load.
-        // Calling setBlockAndUpdate here can synchronously request chunks and stall
-        // integrated server spawn preparation on existing worlds.
     }
 
     private fun beginActivatedState(
@@ -528,8 +524,6 @@ class IntentRelayBlockEntity(
     private fun stateKey(state: BlockState): String = state.toString()
 
     private fun isStickyToggleState(state: BlockState): Boolean {
-        // Lever-like targets keep a stable on/off state, so live-state tracking
-        // would hold the shifter active indefinitely until manually toggled back.
         return state.block is LeverBlock
     }
 

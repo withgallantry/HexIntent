@@ -9,11 +9,6 @@ import com.bluup.manifestation.server.splinter.SplinterCastEnv
 import net.fabricmc.fabric.api.entity.FakePlayer
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Clears the player's persisted cast stack session.
- *
- * This is player-only and cannot be invoked by splinter environments.
- */
 object OpClearStack : ConstMediaAction {
     override val argc = 0
 

@@ -16,20 +16,11 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionHand
 
-/**
- * Server-side handler for menu button actions.
- *
- * Copies stack and runs in its own environment now! No more messing around with copying the casting environment!
- *
- * User inputs are appended to the end of the copied stack before actioning the button,
- * unless the button reads intent state itself (Read Intent State in its pattern list).
- */
 object MenuActionDispatcher {
 
     private const val MAX_INPUTS = 80
     private const val MAX_ACTION_IOTAS = 1024
 
-    // Structured representation for each user-entered menu input.
     data class InputDatum(
         val order: Int,
         val kind: Kind,
@@ -61,15 +52,6 @@ object MenuActionDispatcher {
         }
     }
 
-    /**
-        * Dispatch a button's payload through the player's menu session.
-     *
-     * @param player = the player who clicked the button
-     * @param hand = which hand is holding the casting item
-         * @param source = where the menu session originated
-     * @param inputs = typed input values in menu order
-     * @param session = the menu session whose intent state the cast reads and writes
-     */
     @JvmStatic
     fun dispatch(
         player: ServerPlayer,
@@ -113,7 +95,6 @@ object MenuActionDispatcher {
         )
 
         val world = player.serverLevel()
-        // Buttons that read state fetch exactly what they need instead.
         val inputIotas = if (MenuIntentState.usesStateRead(iotas)) emptyList() else toInputIotas(inputs, world)
         MenuSessionRegistry.withDispatch(player, session) {
             when (source) {
@@ -125,7 +106,6 @@ object MenuActionDispatcher {
                     dispatchCircle(player, hand, circleContext, sessionImage, inputIotas, iotas, world)
                 }
 
-                // doing this as a fallback
                 MenuPayload.DispatchSource.PACKAGED_ITEM -> {
                     dispatchWithMenuEnv(player, hand, sessionImage, inputIotas, iotas, world)
                 }
@@ -216,9 +196,6 @@ object MenuActionDispatcher {
         persistStaffSession(player, clientInfo.isStackClear, vm.image)
     }
 
-    /**
-     * Mirrors StaffCastEnv post-cast persistence semantics.
-     */
     private fun persistStaffSession(player: ServerPlayer, stackClear: Boolean, image: CastingImage) {
         if (stackClear) {
             IXplatAbstractions.INSTANCE.setStaffcastImage(player, null)

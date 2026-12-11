@@ -39,16 +39,6 @@ import net.minecraft.world.phys.Vec3
 import kotlin.math.atan2
 import java.util.UUID
 
-/**
- * Create a linked pair of corridor portals from two vectors.
- *
- * Stack shape on entry (top -> bottom):
- *   optional pigment color iota
- *   optional label text/string iota
- *   dust budget
- *   destination presence intent
- *   source portal vector
- */
 object OpOpenCorridorPortal : Action {
     override fun operate(
         env: CastingEnvironment,
@@ -108,7 +98,6 @@ object OpOpenCorridorPortal : Action {
             throw MishapInvalidIota.ofType(aIota, 1, "vector")
         }
 
-        // Source portal must be within ambit.
         env.assertVecInRange(Vec3.atCenterOf(aPos))
 
         val (bPos, bAxis, bDimensionId) = if (bIota is PresenceIntentIota) {
@@ -541,12 +530,10 @@ object OpOpenCorridorPortal : Action {
             return false
         }
 
-        // pigment + core
         if (hasCoreSignature(stack, 1)) {
             return true
         }
 
-        // pigment + label + core
         return stack.size >= 5 && isStringLikeType(stack[stack.lastIndex - 1]) && hasCoreSignature(stack, 2)
     }
 
@@ -597,7 +584,6 @@ object OpOpenCorridorPortal : Action {
                     is net.minecraft.network.chat.Component -> return raw.string
                 }
             } catch (_: Throwable) {
-                // Try the next accessor.
             }
         }
 
@@ -634,7 +620,6 @@ object OpOpenCorridorPortal : Action {
                             }
                         }
                     } catch (_: Throwable) {
-                        // Fall through to unsupported format.
                     }
                 }
             }
@@ -649,7 +634,6 @@ object OpOpenCorridorPortal : Action {
                 val method = target.javaClass.methods.firstOrNull { it.name == name && it.parameterCount == 0 } ?: continue
                 return method.invoke(target)
             } catch (_: Throwable) {
-                // Try next accessor.
             }
         }
         return null

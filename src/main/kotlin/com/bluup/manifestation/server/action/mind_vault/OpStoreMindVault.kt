@@ -17,11 +17,6 @@ import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.npc.Villager
 
-/**
- * Stack shape on entry (top -> bottom):
- *   villager entity
- *   mind vault position vector
- */
 object OpStoreMindVault : ConstMediaAction {
     override val argc = 2
 

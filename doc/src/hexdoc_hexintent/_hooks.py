@@ -39,7 +39,6 @@ class HexIntentModPlugin(ModPluginWithBook):
 
     @override
     def resource_dirs(self) -> HookReturn[Package]:
-        # Import lazily because generated content may not exist at import time.
         from hexdoc_hexintent._export import generated
 
         return generated
@@ -49,6 +48,4 @@ class HexIntentModPlugin(ModPluginWithBook):
         return hexdoc_hexintent, "_templates"
 
 
-# Backward compatibility for stale editable installs that still point to
-# hexdoc_hexintent._hooks:ManifestationPlugin.
 ManifestationPlugin = HexIntentPlugin
