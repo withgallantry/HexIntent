@@ -1,6 +1,7 @@
 package com.bluup.manifestation.client;
 
 import com.bluup.manifestation.Manifestation;
+import com.bluup.manifestation.client.equation_synth.EquationGpuCloud;
 import com.bluup.manifestation.common.ManifestationNetworking;
 import com.bluup.manifestation.common.equation.EquationParticleConfig;
 import com.bluup.manifestation.common.equation.EquationParticleGenerator;
@@ -41,6 +42,9 @@ public final class EquationCloudVisuals {
     private static final float BASE_POINT_HALF = 0.017f;
     private static final float DRIFT_RADIUS = 0.016f;
     private static final float GLOW_SCALE = 1.9f;
+    private static final float GPU_POINT_HALF = 0.09f;
+    private static final int GPU_TARGET_VISIBLE = 2400;
+    private static final EquationGpuCloud.Draw GPU_DRAW = new EquationGpuCloud.Draw();
 
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(
@@ -105,7 +109,14 @@ public final class EquationCloudVisuals {
         }
 
         long now = mc.level.getGameTime();
-    ACTIVE.entrySet().removeIf(entry -> now - entry.getValue().lastUpdateTick > entry.getValue().durationTicks);
+        ACTIVE.entrySet().removeIf(entry -> {
+            CloudState state = entry.getValue();
+            if (now - state.lastUpdateTick > state.durationTicks) {
+                state.gpu.close();
+                return true;
+            }
+            return false;
+        });
     }
 
     private static void render(Minecraft mc, PoseStack poseStack) {
@@ -124,6 +135,7 @@ public final class EquationCloudVisuals {
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         VertexConsumer sparkBuffer = buffers.getBuffer(RenderType.lightning());
 
+        Matrix4f viewPose = new Matrix4f(poseStack.last().pose());
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         try {
@@ -138,6 +150,13 @@ public final class EquationCloudVisuals {
 
                 Vec3 origin = state.currentOrigin(now, mc, mc.getFrameTime());
                 double dist = origin.distanceTo(camera);
+
+                if (state.config != null && state.gpu.prepare(state.config, state.configFingerprint,
+                    ManifestationClientLimits.MAX_EQUATION_POINTS_RENDER)) {
+                    drawGpu(state, viewPose, origin.subtract(camera), dist, animTime);
+                    continue;
+                }
+
                 List<EquationParticleGenerator.GeneratedPoint> points = state.points;
                 if (state.timeDependent && state.config != null) {
                     try {
@@ -292,6 +311,39 @@ public final class EquationCloudVisuals {
         }
     }
 
+    private static void drawGpu(CloudState state, Matrix4f viewPose, Vec3 relativeOrigin, double dist, float animTime) {
+        int count = state.gpu.pointCount();
+        int step = Math.max(1, (count + GPU_TARGET_VISIBLE - 1) / GPU_TARGET_VISIBLE);
+        if (dist > 32.0) {
+            step *= 2;
+        }
+        if (dist > 56.0) {
+            step *= 2;
+        }
+        int visible = Math.max(1, count / step);
+        float density = Mth.clamp((float) Math.sqrt(1600.0 / visible), 0.45f, 1.0f);
+
+        EquationGpuCloud.Draw d = GPU_DRAW;
+        d.originX = (float) relativeOrigin.x;
+        d.originY = (float) relativeOrigin.y;
+        d.originZ = (float) relativeOrigin.z;
+        d.fitX = 0.0f;
+        d.fitY = 0.0f;
+        d.fitZ = 0.0f;
+        d.fitScale = 1.0f;
+        d.pointHalfSize = GPU_POINT_HALF * (float) Math.max(1.0, Math.sqrt(dist / 14.0));
+        d.animTicks = Math.max(0.0f, animTime - state.spawnTick);
+        d.animSpeed = (float) Math.max(0.1, state.animationSpeed);
+        d.preset = state.animationPreset;
+        d.equationTicks = (float) state.equationTime(animTime);
+        d.alpha = computeAlpha(dist) * computeFadeInAlpha(state, animTime) * computeFadeOutAlpha(state, animTime) * density;
+        d.sampleStep = step;
+        d.samplePhase = Math.floorMod(state.sampleSeed, step);
+        d.drift = DRIFT_RADIUS;
+        d.jitter = 0.005f;
+        state.gpu.draw(viewPose, d);
+    }
+
     private static int computeSampleStep(int pointCount, double distance) {
         int targetVisible = 900;
         int step = Math.max(1, (pointCount + targetVisible - 1) / targetVisible);
@@ -395,6 +447,7 @@ public final class EquationCloudVisuals {
     }
 
     private static final class CloudState {
+        final EquationGpuCloud gpu = new EquationGpuCloud();
         String dimensionId = "";
         EquationParticleConfig config;
         long configFingerprint;
@@ -566,7 +619,8 @@ public final class EquationCloudVisuals {
                 config.gradientEndB(),
                 config.colorExprR(),
                 config.colorExprG(),
-                config.colorExprB()
+                config.colorExprB(),
+                config.namedValues()
             );
         }
 

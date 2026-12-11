@@ -133,7 +133,8 @@ object OpEquationHexCloud : Action {
             equation.gradientEndB,
             equation.colorExprR,
             equation.colorExprG,
-            equation.colorExprB
+            equation.colorExprB,
+            equation.namedValues
         ).normalized()
         val evalCost = EquationParticleGenerator.estimateEvalCost(config)
         if (evalCost > ManifestationServer.MAX_EQUATION_EVAL_BUDGET_SERVER) {

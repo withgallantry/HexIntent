@@ -402,6 +402,7 @@ public final class ManifestationUiIotaTypes {
             String colorExprR = NBTHelper.hasString(ctag, "color_expr_r") ? NBTHelper.getString(ctag, "color_expr_r") : "1";
             String colorExprG = NBTHelper.hasString(ctag, "color_expr_g") ? NBTHelper.getString(ctag, "color_expr_g") : "1";
             String colorExprB = NBTHelper.hasString(ctag, "color_expr_b") ? NBTHelper.getString(ctag, "color_expr_b") : "1";
+            String namedValues = NBTHelper.hasString(ctag, "named_values") ? NBTHelper.getString(ctag, "named_values") : "";
             String animPreset = NBTHelper.hasString(ctag, "anim_preset") ? NBTHelper.getString(ctag, "anim_preset") : "rotate";
             double animSpeed = NBTHelper.hasDouble(ctag, "anim_speed") ? NBTHelper.getDouble(ctag, "anim_speed") : 1.0;
             int durationTicks = NBTHelper.hasInt(ctag, "duration_ticks") ? NBTHelper.getInt(ctag, "duration_ticks") : 100;
@@ -429,6 +430,7 @@ public final class ManifestationUiIotaTypes {
                 colorExprR,
                 colorExprG,
                 colorExprB,
+                namedValues,
                 animPreset,
                 animSpeed,
                 durationTicks

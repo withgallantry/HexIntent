@@ -31,20 +31,14 @@ public final class EquationParticleGenerator {
         int targetPoints = Math.max(1, Math.min(config.pointCount(), maxPoints));
         int budget = Math.max(6, evalBudget);
 
-        EquationEvaluator.CompiledExpression xCompiled = EquationEvaluator.compile(config.xExpr());
-        EquationEvaluator.CompiledExpression yCompiled = EquationEvaluator.compile(config.yExpr());
-        EquationEvaluator.CompiledExpression zCompiled = EquationEvaluator.compile(config.zExpr());
-
-        EquationEvaluator.CompiledExpression rCompiled = null;
-        EquationEvaluator.CompiledExpression gCompiled = null;
-        EquationEvaluator.CompiledExpression bCompiled = null;
-
         String mode = normalizeMode(config.colorMode());
-        if ("expression".equals(mode)) {
-            rCompiled = EquationEvaluator.compile(config.colorExprR());
-            gCompiled = EquationEvaluator.compile(config.colorExprG());
-            bCompiled = EquationEvaluator.compile(config.colorExprB());
-        }
+        EquationEvaluator.Values values = EquationEvaluator.parseValues(config.namedValues());
+        EquationEvaluator.Program program = "expression".equals(mode)
+            ? EquationEvaluator.compileProgram(values,
+                config.xExpr(), config.yExpr(), config.zExpr(),
+                config.colorExprR(), config.colorExprG(), config.colorExprB())
+            : EquationEvaluator.compileProgram(values, config.xExpr(), config.yExpr(), config.zExpr());
+        double[] results = new double[6];
 
         final int evalsPerPoint = "expression".equals(mode) ? 6 : 3;
         ArrayList<GeneratedPoint> out = new ArrayList<>(targetPoints);
@@ -59,7 +53,7 @@ public final class EquationParticleGenerator {
                         break;
                     }
                     double t = lerp(config.tMin(), config.tMax(), tSteps <= 1 ? 0.0 : (double) ti / (double) (tSteps - 1));
-                    addPoint(out, out.size(), targetPoints, mode, config, xCompiled, yCompiled, zCompiled, rCompiled, gCompiled, bCompiled, t, u, time);
+                    addPoint(out, out.size(), targetPoints, mode, config, program, results, t, u, time);
                     budget -= evalsPerPoint;
                 }
                 if (out.size() >= targetPoints || budget < evalsPerPoint) {
@@ -69,7 +63,7 @@ public final class EquationParticleGenerator {
         } else {
             for (int i = 0; i < targetPoints && budget >= evalsPerPoint; i++) {
                 double t = lerp(config.tMin(), config.tMax(), targetPoints <= 1 ? 0.0 : (double) i / (double) (targetPoints - 1));
-                addPoint(out, i, targetPoints, mode, config, xCompiled, yCompiled, zCompiled, rCompiled, gCompiled, bCompiled, t, 0.0, time);
+                addPoint(out, i, targetPoints, mode, config, program, results, t, 0.0, time);
                 budget -= evalsPerPoint;
             }
         }
@@ -96,19 +90,16 @@ public final class EquationParticleGenerator {
         int total,
         String mode,
         EquationParticleConfig config,
-        EquationEvaluator.CompiledExpression xCompiled,
-        EquationEvaluator.CompiledExpression yCompiled,
-        EquationEvaluator.CompiledExpression zCompiled,
-        EquationEvaluator.CompiledExpression rCompiled,
-        EquationEvaluator.CompiledExpression gCompiled,
-        EquationEvaluator.CompiledExpression bCompiled,
+        EquationEvaluator.Program program,
+        double[] results,
         double t,
         double u,
         double time
     ) {
-        double x = xCompiled.eval(t, u, time);
-        double y = yCompiled.eval(t, u, time);
-        double z = zCompiled.eval(t, u, time);
+        program.eval(t, u, time, results);
+        double x = results[0];
+        double y = results[1];
+        double z = results[2];
         if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
             return;
         }
@@ -124,11 +115,7 @@ public final class EquationParticleGenerator {
                 lerp(config.gradientStartB(), config.gradientEndB(), f)
             );
         } else {
-            color = clamp(
-                rCompiled.eval(t, u, time),
-                gCompiled.eval(t, u, time),
-                bCompiled.eval(t, u, time)
-            );
+            color = clamp(results[3], results[4], results[5]);
         }
 
         out.add(new GeneratedPoint(new Vec3(x, y, z), color));
@@ -166,7 +153,8 @@ public final class EquationParticleGenerator {
             || containsTime(config.zExpr())
             || containsTime(config.colorExprR())
             || containsTime(config.colorExprG())
-            || containsTime(config.colorExprB());
+            || containsTime(config.colorExprB())
+            || containsTime(config.namedValues());
     }
 
     private static boolean containsTime(String expr) {

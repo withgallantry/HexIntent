@@ -147,6 +147,7 @@ class EquationSynthBlockEntity(
             normalized.colorExprR(),
             normalized.colorExprG(),
             normalized.colorExprB(),
+            normalized.namedValues(),
             normalizedAnimationPreset,
             normalizedAnimationSpeed,
             normalizedDurationTicks
@@ -305,7 +306,8 @@ class EquationSynthBlockEntity(
             iota.gradientEndB,
             iota.colorExprR,
             iota.colorExprG,
-            iota.colorExprB
+            iota.colorExprB,
+            iota.namedValues
         ).normalized()
     }
 
@@ -333,6 +335,7 @@ class EquationSynthBlockEntity(
         KotlinNbtCompat.putString(tag, "color_expr_r", config.colorExprR())
         KotlinNbtCompat.putString(tag, "color_expr_g", config.colorExprG())
         KotlinNbtCompat.putString(tag, "color_expr_b", config.colorExprB())
+        KotlinNbtCompat.putString(tag, "named_values", config.namedValues())
         return tag
     }
 
@@ -359,7 +362,8 @@ class EquationSynthBlockEntity(
             KotlinNbtCompat.getDouble(tag, "grad_end_b"),
             KotlinNbtCompat.getString(tag, "color_expr_r"),
             KotlinNbtCompat.getString(tag, "color_expr_g"),
-            KotlinNbtCompat.getString(tag, "color_expr_b")
+            KotlinNbtCompat.getString(tag, "color_expr_b"),
+            KotlinNbtCompat.getString(tag, "named_values")
         ).normalized()
     }
 

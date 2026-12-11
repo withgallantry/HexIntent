@@ -42,6 +42,7 @@ public final class EquationParticleIota extends Iota {
     private final String colorExprR;
     private final String colorExprG;
     private final String colorExprB;
+    private final String namedValues;
     private final String animationPreset;
     private final double animationSpeed;
     private final int durationTicks;
@@ -69,6 +70,7 @@ public final class EquationParticleIota extends Iota {
         String colorExprR,
         String colorExprG,
         String colorExprB,
+        String namedValues,
         String animationPreset,
         double animationSpeed,
         int durationTicks
@@ -96,6 +98,7 @@ public final class EquationParticleIota extends Iota {
         this.colorExprR = Objects.requireNonNull(colorExprR, "colorExprR");
         this.colorExprG = Objects.requireNonNull(colorExprG, "colorExprG");
         this.colorExprB = Objects.requireNonNull(colorExprB, "colorExprB");
+        this.namedValues = namedValues == null ? "" : namedValues;
         this.animationPreset = normalizeAnimationPreset(animationPreset);
         this.animationSpeed = normalizeAnimationSpeed(animationSpeed);
         this.durationTicks = normalizeDurationTicks(durationTicks);
@@ -135,6 +138,7 @@ public final class EquationParticleIota extends Iota {
             "1",
             "1",
             "1",
+            "",
             ANIM_ROTATE,
             DEFAULT_ANIMATION_SPEED,
             DEFAULT_DURATION_TICKS
@@ -229,6 +233,10 @@ public final class EquationParticleIota extends Iota {
         return colorExprB;
     }
 
+    public String getNamedValues() {
+        return namedValues;
+    }
+
     public String getAnimationPreset() {
         return animationPreset;
     }
@@ -273,6 +281,7 @@ public final class EquationParticleIota extends Iota {
                 && colorExprR.equals(other.colorExprR)
                 && colorExprG.equals(other.colorExprG)
                 && colorExprB.equals(other.colorExprB)
+                && namedValues.equals(other.namedValues)
                 && animationPreset.equals(other.animationPreset)
                 && Math.abs(animationSpeed - other.animationSpeed) <= 1.0e-9
                 && durationTicks == other.durationTicks;
@@ -303,6 +312,7 @@ public final class EquationParticleIota extends Iota {
         NBTHelper.putString(out, "color_expr_r", colorExprR);
         NBTHelper.putString(out, "color_expr_g", colorExprG);
         NBTHelper.putString(out, "color_expr_b", colorExprB);
+        NBTHelper.putString(out, "named_values", namedValues);
         NBTHelper.putString(out, "anim_preset", animationPreset);
         NBTHelper.putDouble(out, "anim_speed", animationSpeed);
         NBTHelper.putInt(out, "duration_ticks", durationTicks);
@@ -333,6 +343,7 @@ public final class EquationParticleIota extends Iota {
             colorExprR,
             colorExprG,
             colorExprB,
+            namedValues,
             animationPreset,
             animationSpeed,
             durationTicks

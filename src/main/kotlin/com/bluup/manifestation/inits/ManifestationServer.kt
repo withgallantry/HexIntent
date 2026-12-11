@@ -409,13 +409,14 @@ object ManifestationServer : ModInitializer {
                 val normalized = try {
                     config.validateStrict()
                     val out = config.normalized()
-                    EquationEvaluator.compile(out.xExpr())
-                    EquationEvaluator.compile(out.yExpr())
-                    EquationEvaluator.compile(out.zExpr())
+                    val values = EquationEvaluator.parseValues(out.namedValues())
+                    EquationEvaluator.compile(out.xExpr(), values)
+                    EquationEvaluator.compile(out.yExpr(), values)
+                    EquationEvaluator.compile(out.zExpr(), values)
                     if (out.colorMode() == "expression") {
-                        EquationEvaluator.compile(out.colorExprR())
-                        EquationEvaluator.compile(out.colorExprG())
-                        EquationEvaluator.compile(out.colorExprB())
+                        EquationEvaluator.compile(out.colorExprR(), values)
+                        EquationEvaluator.compile(out.colorExprG(), values)
+                        EquationEvaluator.compile(out.colorExprB(), values)
                     }
                     val evalCost = EquationParticleGenerator.estimateEvalCost(out)
                     if (evalCost > MAX_EQUATION_EVAL_BUDGET_SERVER) {
@@ -468,6 +469,10 @@ object ManifestationServer : ModInitializer {
             raw.startsWith("equation_budget") -> "equation exceeds evaluation budget"
             raw.startsWith("empty_expression") -> "equations cannot be empty"
             raw.startsWith("unknown_function") -> "equation contains an unknown function"
+            raw.startsWith("unknown_name") -> "equation uses a name that isn't defined"
+            raw.startsWith("named_values_too_long") -> "named values are too long"
+            raw.startsWith("too_many_values") -> "too many named values (max ${EquationEvaluator.MAX_VALUES})"
+            raw.startsWith("value_") -> "a named value is invalid"
             raw.startsWith("bad_char") -> "equation contains invalid characters"
             raw.startsWith("invalid_arity") -> "function argument count is invalid"
             else -> "invalid equation"
@@ -597,7 +602,8 @@ object ManifestationServer : ModInitializer {
                 equation.gradientEndB,
                 equation.colorExprR,
                 equation.colorExprG,
-                equation.colorExprB
+                equation.colorExprB,
+                equation.namedValues
             )
             buf.writeNbt(config.serializeToNbt())
             buf.writeUtf(equation.animationPreset, 32)

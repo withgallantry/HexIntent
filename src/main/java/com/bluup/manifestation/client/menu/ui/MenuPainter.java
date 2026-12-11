@@ -14,7 +14,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
-final class MenuPainter {
+public final class MenuPainter {
 
     private static final Box BOX = new Box();
     private static float time;
@@ -22,15 +22,15 @@ final class MenuPainter {
     private MenuPainter() {
     }
 
-    static void setTime(float seconds) {
+    public static void setTime(float seconds) {
         time = seconds;
     }
 
-    static Box box(float x, float y, float w, float h) {
+    public static Box box(float x, float y, float w, float h) {
         return BOX.reset(x, y, w, h);
     }
 
-    static void diamond(GuiGraphics graphics, float cx, float cy, float size, int color, int glow, float glowSize) {
+    public static void diamond(GuiGraphics graphics, float cx, float cy, float size, int color, int glow, float glowSize) {
         if (MenuShaders.rect() == null) {
             int r = Math.max(1, Math.round(size * 0.7f));
             int x = Math.round(cx);
@@ -49,7 +49,7 @@ final class MenuPainter {
         graphics.pose().popPose();
     }
 
-    static final class Box {
+    public static final class Box {
         private float x;
         private float y;
         private float w;
@@ -97,80 +97,80 @@ final class MenuPainter {
             return this;
         }
 
-        Box radius(float r) {
+        public Box radius(float r) {
             radius = r;
             return this;
         }
 
-        Box fill(int color) {
+        public Box fill(int color) {
             return fill(color, color);
         }
 
-        Box fill(int top, int bottom) {
+        public Box fill(int top, int bottom) {
             fillTop = top;
             fillBottom = bottom;
             return this;
         }
 
-        Box border(int color) {
+        public Box border(int color) {
             border = color;
             borderWidth = 1.0f;
             return this;
         }
 
-        Box glow(int color, float size) {
+        public Box glow(int color, float size) {
             glow = color;
             glowSize = size;
             return this;
         }
 
-        Box aether(float strength) {
+        public Box aether(float strength) {
             aether = strength;
             return this;
         }
 
-        Box innerLight(float strength) {
+        public Box innerLight(float strength) {
             innerLight = strength;
             return this;
         }
 
-        Box sheen(float position) {
+        public Box sheen(float position) {
             sheen = position;
             return this;
         }
 
-        Box trace(float progress) {
+        public Box trace(float progress) {
             trace = progress;
             return this;
         }
 
-        Box glint(float strength) {
+        public Box glint(float strength) {
             glint = strength;
             return this;
         }
 
-        Box clipX(float localX) {
+        public Box clipX(float localX) {
             clipX = Math.max(0.0f, localX);
             return this;
         }
 
-        Box fade(float left, float right) {
+        public Box fade(float left, float right) {
             fadeLeft = left;
             fadeRight = right;
             return this;
         }
 
-        Box topHighlight(float strength) {
+        public Box topHighlight(float strength) {
             topHighlight = strength;
             return this;
         }
 
-        Box dissolve(float amount) {
+        public Box dissolve(float amount) {
             dissolve = Mth.clamp(amount, 0.0f, 1.0f);
             return this;
         }
 
-        void draw(GuiGraphics graphics) {
+        public void draw(GuiGraphics graphics) {
             if (w <= 0.0f || h <= 0.0f || dissolve >= 1.0f) {
                 return;
             }
@@ -251,7 +251,7 @@ final class MenuPainter {
         drawQuad(graphics, shader, cx - m, cy - m, cx + m, cy + m, -m, -m, m, m);
     }
 
-    static void sigil(GuiGraphics graphics, float cx, float cy, float radius, float appear, float hexagram, MenuPalette palette) {
+    public static void sigil(GuiGraphics graphics, float cx, float cy, float radius, float appear, float hexagram, MenuPalette palette) {
         ShaderInstance shader = MenuShaders.sigil();
         if (shader == null || appear <= 0.0f) {
             return;

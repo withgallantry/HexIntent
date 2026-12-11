@@ -1,5 +1,6 @@
 package com.bluup.manifestation.client.render;
 
+import com.bluup.manifestation.client.equation_synth.EquationGpuCloud;
 import com.bluup.manifestation.common.equation.EquationParticleConfig;
 import com.bluup.manifestation.common.equation.EquationParticleGenerator;
 import com.bluup.manifestation.server.block.EquationSynthBlock;
@@ -35,7 +36,25 @@ public final class EquationSynthBlockEntityRenderer implements BlockEntityRender
     private static final float DRIFT_RADIUS = 0.012f;
     private static final float GLOW_SCALE = 1.9f;
 
+    private static final float GPU_POINT_HALF = 0.034f;
+    private static final long GPU_IDLE_TICKS = 100L;
+
     private static final Map<Long, CachedPreview> CACHE = new HashMap<>();
+    private static final Map<Long, GpuHologram> GPU = new HashMap<>();
+    private static final EquationGpuCloud.Draw GPU_DRAW = new EquationGpuCloud.Draw();
+    private static long lastGpuSweepTick;
+
+    private static final class GpuHologram {
+        final EquationGpuCloud cloud = new EquationGpuCloud();
+        long fingerprint;
+        boolean fitted;
+        boolean fitFailed;
+        float cx;
+        float cy;
+        float cz;
+        float scale;
+        long lastSeenTick;
+    }
 
     public EquationSynthBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -64,6 +83,10 @@ public final class EquationSynthBlockEntityRenderer implements BlockEntityRender
         long gameTime = blockEntity.getLevel() == null ? 0L : blockEntity.getLevel().getGameTime();
         float animTime = gameTime + partialTick;
         float animationSpeed = (float) blockEntity.getAnimationSpeed();
+
+        if (renderGpu(blockEntity, config, cacheKey, fingerprint, gameTime, partialTick, poseStack)) {
+            return;
+        }
 
         boolean timeDependent = EquationParticleGenerator.usesTime(config);
         CachedPreview preview;
@@ -142,6 +165,106 @@ public final class EquationSynthBlockEntityRenderer implements BlockEntityRender
         }
 
         poseStack.popPose();
+    }
+
+    private static boolean renderGpu(
+        EquationSynthBlockEntity blockEntity,
+        EquationParticleConfig input,
+        long key,
+        long fingerprint,
+        long gameTime,
+        float partialTick,
+        PoseStack poseStack
+    ) {
+        sweepIdleGpu(gameTime);
+        EquationParticleConfig config = input.normalized();
+        GpuHologram holo = GPU.computeIfAbsent(key, k -> new GpuHologram());
+        holo.lastSeenTick = gameTime;
+        if (!holo.fitted || holo.fingerprint != fingerprint) {
+            holo.fingerprint = fingerprint;
+            holo.fitted = true;
+            holo.fitFailed = !fit(holo, config);
+        }
+        if (holo.fitFailed) {
+            return true;
+        }
+        if (!holo.cloud.prepare(config, fingerprint, PREVIEW_MAX_POINTS)) {
+            return false;
+        }
+
+        double density = Mth.clamp(blockEntity.getRenderDensity(), 0.1, 1.0);
+        int targetVisible = Mth.clamp((int) Math.round(TARGET_VISIBLE_MIN + (density * (TARGET_VISIBLE_MAX - TARGET_VISIBLE_MIN))), TARGET_VISIBLE_MIN, TARGET_VISIBLE_MAX);
+        int count = holo.cloud.pointCount();
+        int step = Math.max(1, (count + targetVisible - 1) / targetVisible);
+        float anim = (float) (gameTime % 1_000_000L) + partialTick;
+
+        EquationGpuCloud.Draw d = GPU_DRAW;
+        d.originX = 0.5f;
+        d.originY = 0.55f;
+        d.originZ = 0.5f;
+        d.fitX = holo.cx;
+        d.fitY = holo.cy;
+        d.fitZ = holo.cz;
+        d.fitScale = holo.scale;
+        d.pointHalfSize = GPU_POINT_HALF;
+        d.animTicks = anim;
+        d.animSpeed = (float) blockEntity.getAnimationSpeed();
+        d.preset = blockEntity.getAnimationPreset();
+        d.equationTicks = anim;
+        d.alpha = 0.9f;
+        d.sampleStep = step;
+        d.samplePhase = (int) (gameTime % step);
+        d.drift = DRIFT_RADIUS;
+        d.jitter = 0.004f;
+        holo.cloud.draw(poseStack.last().pose(), d);
+        return true;
+    }
+
+    private static boolean fit(GpuHologram holo, EquationParticleConfig config) {
+        List<EquationParticleGenerator.GeneratedPoint> generated;
+        try {
+            generated = EquationParticleGenerator.generate(config, PREVIEW_MAX_POINTS, PREVIEW_EVAL_BUDGET, 0.0);
+        } catch (Throwable ignored) {
+            return false;
+        }
+        if (generated.isEmpty()) {
+            return false;
+        }
+        double minX = Double.POSITIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double minZ = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+        double maxZ = Double.NEGATIVE_INFINITY;
+        for (EquationParticleGenerator.GeneratedPoint point : generated) {
+            Vec3 p = point.offset();
+            minX = Math.min(minX, p.x);
+            minY = Math.min(minY, p.y);
+            minZ = Math.min(minZ, p.z);
+            maxX = Math.max(maxX, p.x);
+            maxY = Math.max(maxY, p.y);
+            maxZ = Math.max(maxZ, p.z);
+        }
+        double spanMax = Math.max(1.0e-6, Math.max(maxX - minX, Math.max(maxY - minY, maxZ - minZ)));
+        holo.cx = (float) ((minX + maxX) * 0.5);
+        holo.cy = (float) ((minY + maxY) * 0.5);
+        holo.cz = (float) ((minZ + maxZ) * 0.5);
+        holo.scale = (float) ((PREVIEW_RADIUS * 2.0) / spanMax);
+        return true;
+    }
+
+    private static void sweepIdleGpu(long gameTime) {
+        if (Math.abs(gameTime - lastGpuSweepTick) < GPU_IDLE_TICKS) {
+            return;
+        }
+        lastGpuSweepTick = gameTime;
+        GPU.entrySet().removeIf(entry -> {
+            if (Math.abs(gameTime - entry.getValue().lastSeenTick) > GPU_IDLE_TICKS) {
+                entry.getValue().cloud.close();
+                return true;
+            }
+            return false;
+        });
     }
 
     private static void applyAnimationPreset(PoseStack poseStack, String preset, float animTime, float speed) {
@@ -250,7 +373,8 @@ public final class EquationSynthBlockEntityRenderer implements BlockEntityRender
             c.gradientEndB(),
             c.colorExprR(),
             c.colorExprG(),
-            c.colorExprB()
+            c.colorExprB(),
+            c.namedValues()
         );
     }
 

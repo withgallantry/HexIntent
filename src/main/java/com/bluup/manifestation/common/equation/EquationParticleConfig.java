@@ -24,12 +24,15 @@ public record EquationParticleConfig(
     double gradientEndB,
     String colorExprR,
     String colorExprG,
-    String colorExprB
+    String colorExprB,
+    String namedValues
 ) {
     public static final int MAX_EXPR_CHARS = 256;
     public static final int MIN_POINTS = 1;
     public static final int MAX_POINTS = 10000;
     public static final int MAX_COLOR_MODE_CHARS = 32;
+    public static final int MAX_NAMED_VALUES_CHARS =
+        EquationEvaluator.MAX_VALUES * (EquationEvaluator.MAX_VALUE_NAME_CHARS + MAX_EXPR_CHARS + 5);
 
     public EquationParticleConfig(
         String xExpr,
@@ -64,7 +67,8 @@ public record EquationParticleConfig(
             0.96,
             "0.85",
             "0.55 + 0.4*sin(t)",
-            "0.75 + 0.25*cos(u)"
+            "0.75 + 0.25*cos(u)",
+            ""
         );
     }
 
@@ -103,7 +107,8 @@ public record EquationParticleConfig(
             clamp01(gradientEndB),
             normalizeExpr(colorExprR, "1"),
             normalizeExpr(colorExprG, "1"),
-            normalizeExpr(colorExprB, "1")
+            normalizeExpr(colorExprB, "1"),
+            normalizeNamedValues(namedValues)
         );
     }
 
@@ -133,6 +138,9 @@ public record EquationParticleConfig(
                 throw new IllegalArgumentException("color_expression_too_long");
             }
         }
+        if (namedValues != null && namedValues.length() > MAX_NAMED_VALUES_CHARS) {
+            throw new IllegalArgumentException("named_values_too_long");
+        }
     }
 
     public CompoundTag serializeToNbt() {
@@ -159,6 +167,7 @@ public record EquationParticleConfig(
         out.putString("color_expr_r", colorExprR);
         out.putString("color_expr_g", colorExprG);
         out.putString("color_expr_b", colorExprB);
+        out.putString("named_values", namedValues == null ? "" : namedValues);
         return out;
     }
 
@@ -185,7 +194,8 @@ public record EquationParticleConfig(
             tag.getDouble("grad_end_b"),
             tag.getString("color_expr_r"),
             tag.getString("color_expr_g"),
-            tag.getString("color_expr_b")
+            tag.getString("color_expr_b"),
+            tag.getString("named_values")
         );
     }
 
@@ -201,6 +211,14 @@ public record EquationParticleConfig(
             return out.substring(0, MAX_EXPR_CHARS);
         }
         return out;
+    }
+
+    private static String normalizeNamedValues(String in) {
+        if (in == null) {
+            return "";
+        }
+        String out = in.trim();
+        return out.length() > MAX_NAMED_VALUES_CHARS ? out.substring(0, MAX_NAMED_VALUES_CHARS) : out;
     }
 
     private static double finiteOr(double value, double fallback) {
