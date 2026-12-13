@@ -11,19 +11,8 @@ import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
 import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughArgs
 import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
 import com.bluup.manifestation.server.ManifestationServer
-import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
-import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.phys.Vec3
 
-/**
- * Stack shape on entry (top -> bottom):
- *   particle type? (optional number: 0..14)
- *   id (number)
- *   transition ticks (number)
- *   color to (vec)
- *   color from (vec)
- *   position (vec)
- */
 object OpHexTrail : Action {
 
     override fun operate(
@@ -74,9 +63,10 @@ object OpHexTrail : Action {
             ?: throw MishapInvalidIota.ofType(posIota, 4, "vector")
         env.assertVecInRange(position)
 
-        val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresCasterWill()
+        val source = VisualSource.resolve(env)
         ManifestationServer.sendHexTrailTo(
-            caster,
+            source.level,
+            source.id,
             position,
             clampColor(colorFrom),
             clampColor(colorTo),

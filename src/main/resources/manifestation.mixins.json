@@ -9,11 +9,21 @@
     "HexicalCurioCastSoundMixin",
     "HexicalMouseCastSoundMixin",
     "HexicalServerCharmedUseReceiverMixin",
-    "OpBrainsweepMixin"
+    "ImpetusCircleProjectorHoldMixin",
+    "OpBrainsweepMixin",
+    "OpWriteProjectorMixin"
   ],
   "client": [
+    "BlendModeAccessor",
+    "GameRendererProjectionMixin",
+    "GlStateManagerProjectionMixin",
     "GuiSpellcastingOpenWithoutStaffMixin",
-    "ItemInHandRendererStaffRechargeMixin"
+    "IrisFinalPassMixin",
+    "ItemInHandRendererStaffRechargeMixin",
+    "KeyboardHandlerProjectionMixin",
+    "MinecraftProjectionMixin",
+    "MouseHandlerProjectionMixin",
+    "ParticleEngineInvoker"
   ],
   "injectors": {
     "defaultRequire": 1

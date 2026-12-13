@@ -24,20 +24,6 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.item.ItemEntity
 
-/**
- * Configure cast sound behavior for a Hexical charmed item.
- *
- * Stack shape on entry (top -> bottom):
- *   sound id string | text OR null
- *   optional item entity
- *
- * - string/text: set custom cast sound id (namespace:path).
- * - null: mute charm post-cast sound for this item.
- *
- * Target selection:
- * - If an item entity iota is present under the sound argument, that item is updated.
- * - Otherwise, updates a charmed item in offhand.
- */
 object OpSetCharmCastSound : Action {
     override fun operate(
         env: CastingEnvironment,
@@ -120,7 +106,6 @@ object OpSetCharmCastSound : Action {
                     is net.minecraft.network.chat.Component -> return raw.string
                 }
             } catch (_: Throwable) {
-                // Try the next accessor.
             }
         }
 

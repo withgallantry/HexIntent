@@ -33,8 +33,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class CorridorPortalBlockEntityRenderer implements BlockEntityRenderer<CorridorPortalBlockEntity> {
     private static final int STRIPS = 40;
     private static final int OUTLINE_SEGMENTS = 64;
-    private static final float HALF_HEIGHT = 0.78f;
-    private static final float HALF_WIDTH = 0.50f;
+    private static final float HALF_HEIGHT = 1.5f;
+    private static final float HALF_WIDTH = 1.0f;
     private static final float THRESHOLD_HALF_SIZE = 0.50f;
     private static final float Z_EPSILON = 0.0025f;
     private static final float PERMANENT_CENTER_OFFSET = 0.50f;
@@ -43,6 +43,7 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
     private static final float PERMANENT_FRAME_HALF_WIDTH = 2.0f;
     private static final float PERMANENT_FRAME_HALF_HEIGHT = 2.5f;
     private static final float PERMANENT_FRAME_Z = 0.0125f;
+    private static final float TEAR_HALO_MARGIN = 0.3f;
     private static final int PERMANENT_BASE_TINT_COLOR = 0x181A2D;
     private static final float PERMANENT_BASE_ALPHA = 0.90f;
     private static final int PERMANENT_MIST_TINT_COLOR = 0x232846;
@@ -92,6 +93,11 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
     }
 
     @Override
+    public boolean shouldRenderOffScreen(CorridorPortalBlockEntity blockEntity) {
+        return true;
+    }
+
+    @Override
     public void render(
         CorridorPortalBlockEntity blockEntity,
         float partialTick,
@@ -131,7 +137,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         int resolvedTintColor = blockEntity.samplePortalTintColor(tintTime, tintSamplePos);
         int resolvedAccentTint = makePortalAccentTint(resolvedTintColor);
 
-        // Base structural palette.
         int stableRimOuterColour = mixRgb(frameColor, midColor, 0.28f);
         int stableRimInnerColour = highlightColor;
         int stableEdgeVeilColour = mixRgb(midColor, stableBasePortalColour, 0.30f);
@@ -142,7 +147,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         int stableCollapseColour = mixRgb(highlightColor, frameColor, 0.36f);
         int membraneTintColour = mixRgb(stableBasePortalColour, resolvedTintColor, 0.72f);
 
-        // Pigment should lead the outside shell color; keep only a light structural blend-in.
         int rimOuterColour = mixRgb(stableRimOuterColour, resolvedTintColor, 0.74f);
         int rimInnerColour = mixRgb(stableRimInnerColour, resolvedTintColor, 0.70f);
         int edgeVeilColour = mixRgb(stableEdgeVeilColour, resolvedTintColor, 0.68f);
@@ -152,8 +156,12 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         int glyphInnerColour = mixRgb(stableGlyphInnerColour, resolvedTintColor, 0.74f);
         int collapseColour = mixRgb(stableCollapseColour, resolvedTintColor, 0.70f);
 
-        // Internal membrane still receives the strongest tint influence.
         int internalAccentColour = mixRgb(0x180410, resolvedAccentTint, 0.86f);
+
+        boolean corridorShader = CorridorPortalShader.available();
+        float shaderTicks = (float) (worldTicks % 72000.0);
+        float shaderSeed = portalSeed(blockEntity.getBlockPos());
+        int shaderTint = corridorLampTint(resolvedTintColor);
 
         if (blockEntity.isPermanentFrameMode()) {
             if (!shouldRenderPermanentPortal(blockEntity, state)) {
@@ -161,34 +169,80 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
                 return;
             }
 
-            drawPermanentThresholdPortal(
-                blockEntity,
-                poseStack,
-                buffer,
-                packedLight,
-                scale,
-                state.getValue(CorridorPortalBlock.AXIS),
-                blockEntity.getRenderYawDegrees(),
-                worldTicks,
-                time,
-                collapseProgress,
-                membraneTintColour,
-                internalAccentColour,
-                edgeVeilColour,
-                trailTailColour,
-                trailHeadColour,
-                rimOuterColour,
-                rimInnerColour
-            );
+            if (corridorShader) {
+                drawPermanentCorridorShader(
+                    blockEntity,
+                    poseStack,
+                    scale,
+                    state.getValue(CorridorPortalBlock.AXIS),
+                    blockEntity.getRenderYawDegrees(),
+                    worldTicks,
+                    collapseProgress,
+                    shaderTicks,
+                    shaderSeed,
+                    shaderTint,
+                    resolvedAccentTint
+                );
+            } else {
+                drawPermanentThresholdPortal(
+                    blockEntity,
+                    poseStack,
+                    buffer,
+                    packedLight,
+                    scale,
+                    state.getValue(CorridorPortalBlock.AXIS),
+                    blockEntity.getRenderYawDegrees(),
+                    worldTicks,
+                    time,
+                    collapseProgress,
+                    membraneTintColour,
+                    internalAccentColour,
+                    edgeVeilColour,
+                    trailTailColour,
+                    trailHeadColour,
+                    rimOuterColour,
+                    rimInnerColour
+                );
+            }
             if (!blockEntity.isReplacementCollapseMode()) {
                 drawCollapseSpark(poseStack, energyVc, packedLight, collapseProgress, collapseColour);
             }
             poseStack.popPose();
-            renderPortalLabel(blockEntity, poseStack, buffer, packedLight, scale);
+            renderPortalLabel(blockEntity, poseStack, buffer, packedLight, scale, 0.0f);
             return;
         }
 
-        // Jagged tear around portal. This took a lot to get looking so so lol.
+        float floorDrop = tearFloorDrop(blockEntity);
+        poseStack.translate(0.0f, tearCentreLift(scale) - floorDrop, 0.0f);
+
+        BlockPos humPos = blockEntity.getBlockPos();
+        CorridorPortalHum.ensure(
+            blockEntity,
+            humPos.getX() + 0.5,
+            humPos.getY() + 0.5 + tearCentreLift(scale) - floorDrop,
+            humPos.getZ() + 0.5
+        );
+
+        if (corridorShader) {
+            CorridorPortalShader.draw(
+                poseStack.last().pose(),
+                HALF_WIDTH * scale,
+                HALF_HEIGHT * scale,
+                TEAR_HALO_MARGIN * scale,
+                CorridorPortalShader.SHAPE_TEAR,
+                shaderTicks,
+                envelope,
+                1.0f,
+                shaderSeed,
+                shaderTint,
+                resolvedAccentTint
+            );
+            drawCollapseSpark(poseStack, energyVc, packedLight, collapseProgress, collapseColour);
+            poseStack.popPose();
+            renderPortalLabel(blockEntity, poseStack, buffer, packedLight, scale, floorDrop);
+            return;
+        }
+
         drawPortalTear(poseStack, portalVc, Z_EPSILON, envelope, scale, time);
         drawPortalTear(poseStack, portalVc, -Z_EPSILON, envelope, scale, time + 1.7f);
         drawMembraneTint(poseStack, fxVc, packedLight, envelope, scale, time, 0, membraneTintColour);
@@ -198,7 +252,7 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         drawCollapseSpark(poseStack, energyVc, packedLight, collapseProgress, collapseColour);
 
         poseStack.popPose();
-        renderPortalLabel(blockEntity, poseStack, buffer, packedLight, scale);
+        renderPortalLabel(blockEntity, poseStack, buffer, packedLight, scale, floorDrop);
     }
 
     private boolean shouldRenderPermanentPortal(CorridorPortalBlockEntity blockEntity, BlockState state) {
@@ -220,6 +274,94 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         }
 
         return PermanentThresholdFrames.INSTANCE.isAnchorBlock(frame, blockEntity.getBlockPos());
+    }
+
+    private void drawPermanentCorridorShader(
+        CorridorPortalBlockEntity blockEntity,
+        PoseStack poseStack,
+        float scale,
+        Direction.Axis axis,
+        float renderYawDegrees,
+        double worldTicks,
+        float collapseProgress,
+        float shaderTicks,
+        float seed,
+        int tintColour,
+        int accentColour
+    ) {
+        boolean replacementClosing = blockEntity.isReplacementCollapseMode();
+        float activationAge = replacementClosing
+            ? resolvePermanentReverseActivationAge(collapseProgress)
+            : resolvePermanentActivationAge(blockEntity, worldTicks);
+
+        float open;
+        float rimReveal;
+        if (!replacementClosing && activationAge >= PERMANENT_OPEN_STAGE_TICKS) {
+            open = 1.0f;
+            rimReveal = resolvePermanentRimRevealProgress(blockEntity, activationAge);
+        } else if (activationAge < PERMANENT_SEAM_START_TICKS) {
+            return;
+        } else {
+            open = Mth.clamp(resolvePermanentOpeningHalfWidth(activationAge) / 0.5f, 0.0f, 1.0f);
+            rimReveal = replacementClosing
+                ? 0.7f * easeOutCubic(1.0f - Mth.clamp(collapseProgress, 0.0f, 1.0f)) * open
+                : 0.0f;
+        }
+
+        if (!replacementClosing && collapseProgress > 0.0f) {
+            float t = Mth.clamp(collapseProgress, 0.0f, 1.0f);
+            float remaining = 1.0f - (t * t * (3.0f - 2.0f * t));
+            open *= remaining;
+            rimReveal *= remaining;
+        }
+
+        poseStack.pushPose();
+        poseStack.translate(resolvePermanentCenterOffset(axis, renderYawDegrees) * scale, 0.0f, 0.0f);
+        CorridorPortalShader.draw(
+            poseStack.last().pose(),
+            PERMANENT_HALF_WIDTH * scale,
+            PERMANENT_HALF_HEIGHT * scale,
+            0.0f,
+            CorridorPortalShader.SHAPE_THRESHOLD,
+            shaderTicks,
+            open,
+            rimReveal,
+            seed,
+            tintColour,
+            accentColour
+        );
+        poseStack.popPose();
+    }
+
+    private static float tearCentreLift(float scale) {
+        return (HALF_HEIGHT * scale) - 0.5f;
+    }
+
+    private static float tearFloorDrop(CorridorPortalBlockEntity blockEntity) {
+        if (blockEntity.getLevel() == null) {
+            return 0.0f;
+        }
+        return CorridorPortalBlockEntity.tearFloorDrop(blockEntity.getLevel(), blockEntity.getBlockPos());
+    }
+
+    private static float portalSeed(BlockPos pos) {
+        long mixed = pos.asLong() * 0x9E3779B97F4A7C15L;
+        return (float) ((mixed >>> 44) & 0x3FFL);
+    }
+
+    private static int corridorLampTint(int rgb) {
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+        int max = Math.max(r, Math.max(g, b));
+        if (max < 24) {
+            return 0x7A4FB8;
+        }
+        if (max >= 160) {
+            return rgb & 0xFFFFFF;
+        }
+        float lift = 160.0f / max;
+        return (Math.min(255, (int) (r * lift)) << 16) | (Math.min(255, (int) (g * lift)) << 8) | Math.min(255, (int) (b * lift));
     }
 
     private void drawPermanentThresholdPortal(
@@ -318,8 +460,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         float previousHalfWidth = resolvePermanentOpeningHalfWidth(previousAge);
         float currentPatchProgress = resolvePermanentPatchProgress(activationAge);
         float previousPatchProgress = resolvePermanentPatchProgress(previousAge);
-        // Reintroduce close-phase rim fade, but keep it constrained so replacement collapse
-        // does not flash a full-frame outline at oblique angles.
         float transientRimReveal = 0.0f;
         if (replacementClosing) {
             float closingFade = 1.0f - Mth.clamp(collapseProgress, 0.0f, 1.0f);
@@ -1222,7 +1362,8 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         PoseStack poseStack,
         MultiBufferSource buffer,
         int packedLight,
-        float scale
+        float scale,
+        float floorDrop
     ) {
         if (blockEntity.isPermanentFrameMode()) {
             return;
@@ -1239,7 +1380,7 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         }
 
         poseStack.pushPose();
-        poseStack.translate(0.5, 1.50 + (0.18 * scale), 0.5);
+        poseStack.translate(0.5, (2.0f * HALF_HEIGHT * scale) + 0.22f - floorDrop, 0.5);
         poseStack.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
 
         float textScale = 0.020f * (0.9f + (0.1f * Mth.clamp(scale, 0.1f, 3.0f)));
@@ -1691,7 +1832,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
             tailR, tailG, tailB, 0);
     }
 
-        // Leaving this in incase I want to add it back but it wasn't great looking and I wasn't sure how to get it right.
     private void drawSideFrame(
         PoseStack poseStack,
         VertexConsumer vc,
@@ -1715,7 +1855,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         float topInset = 0.036f * envelope * scale;
         int alpha = Mth.clamp((int) ((86f + 18f * Mth.sin(time * 2.0f)) * envelope), 0, 255);
 
-        // Left side wall
         quad3dBidirectional(vc, mat4, normal,
             -halfW, -halfH + sideInset, -depth,
             -halfW, halfH - sideInset, -depth,
@@ -1728,7 +1867,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
             164, 116, 255, alpha,
             124, 84, 220, alpha);
 
-        // Right side wall
         quad3dBidirectional(vc, mat4, normal,
             halfW, -halfH + sideInset, depth,
             halfW, halfH - sideInset, depth,
@@ -1741,7 +1879,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
             164, 116, 255, alpha,
             124, 84, 220, alpha);
 
-        // Top cap
         quad3dBidirectional(vc, mat4, normal,
             -halfW + topInset, halfH, -depth,
             halfW - topInset, halfH, -depth,
@@ -1754,7 +1891,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
             176, 128, 255, alpha,
             136, 92, 232, alpha);
 
-        // Bottom cap
         quad3dBidirectional(vc, mat4, normal,
             -halfW + topInset, -halfH, depth,
             halfW - topInset, -halfH, depth,
@@ -1832,8 +1968,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
     }
 
     private void drawCollapseSpark(PoseStack poseStack, VertexConsumer vc, int light, float collapseProgress, int sparkColor) {
-        // Bright implosion spark only in the final part of collapse.
-        // I keep flip flopping on whether I like this or not but it does add a bit of extra punch to the collapse and I don't have a better idea for what to do in that moment, so here we are.
         if (collapseProgress < 0.78f || collapseProgress >= 1.0f) {
             return;
         }
@@ -1939,7 +2073,6 @@ public final class CorridorPortalBlockEntityRenderer implements BlockEntityRende
         int b = rgb & 0xFF;
         int max = Math.max(r, Math.max(g, b));
 
-        // Very dark dyes get a stable shadow-purple accent so internal details remain visible.
         if (max < 21) {
             return 0x2E0847;
         }

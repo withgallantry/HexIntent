@@ -12,6 +12,7 @@ import at.petrak.hexcasting.xplat.IXplatAbstractions
 import com.bluup.manifestation.server.ManifestationConfig
 import com.bluup.manifestation.Manifestation
 import com.bluup.manifestation.server.mishap.MishapSplinterCasterNeedsFocus
+import com.bluup.manifestation.server.splinter.SplinterOwner
 import com.bluup.manifestation.server.splinter.SplinterRuntime
 import com.mojang.datafixers.util.Pair
 import net.minecraft.core.BlockPos
@@ -135,14 +136,13 @@ class SplinterCasterBlock(properties: Properties) : BlockCircleComponent(propert
         }
 
         val summonPos = Vec3.atCenterOf(pos).add(0.0, 1.0, 0.0)
-        val ownerId = SplinterRuntime.circleOwnerId(world.dimension().location().toString(), pos)
-        val circleCaster = SplinterRuntime.circleCasterFor(world, ownerId)
+        val circleOwner = SplinterOwner.circle(world, pos)
         val impetusPos = env.impetus?.blockPos ?: pos
 
         val pending = try {
             SplinterRuntime.prepareAnchoredSummon(
                 env,
-                circleCaster,
+                circleOwner,
                 summonPos,
                 0L,
                 payload,

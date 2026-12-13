@@ -27,11 +27,13 @@ import com.bluup.manifestation.server.iota.PresenceIntentIota
 import com.bluup.manifestation.server.mishap.MishapPortalNoSpace
 import com.bluup.manifestation.server.mishap.MishapPermanentThresholdFrameInvalid
 import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
+import com.bluup.manifestation.server.sound.ManifestationSounds
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.sounds.SoundSource
 import net.minecraft.util.Mth
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.item.DyeColor
@@ -39,16 +41,6 @@ import net.minecraft.world.phys.Vec3
 import kotlin.math.atan2
 import java.util.UUID
 
-/**
- * Create a linked pair of corridor portals from two vectors.
- *
- * Stack shape on entry (top -> bottom):
- *   optional pigment color iota
- *   optional label text/string iota
- *   dust budget
- *   destination presence intent
- *   source portal vector
- */
 object OpOpenCorridorPortal : Action {
     override fun operate(
         env: CastingEnvironment,
@@ -108,7 +100,6 @@ object OpOpenCorridorPortal : Action {
             throw MishapInvalidIota.ofType(aIota, 1, "vector")
         }
 
-        // Source portal must be within ambit.
         env.assertVecInRange(Vec3.atCenterOf(aPos))
 
         val (bPos, bAxis, bDimensionId) = if (bIota is PresenceIntentIota) {
@@ -154,8 +145,8 @@ object OpOpenCorridorPortal : Action {
             throw MishapPermanentThresholdFrameInvalid()
         }
 
-        val sourcePortalPos = sourceFrame?.anchorPos() ?: aPos
-        val targetPortalPos = targetFrame?.anchorPos() ?: bPos
+        val sourcePortalPos = sourceFrame?.anchorPos() ?: settleTearOnFloor(sourceLevel, (aIota as Vec3Iota).vec3)
+        val targetPortalPos = targetFrame?.anchorPos() ?: settleTearOnFloor(targetLevel, (bIota as PresenceIntentIota).position)
         val sourcePortalAxis = sourceFrame?.axis ?: sourceAxis
         val targetPortalAxis = targetFrame?.axis ?: bAxis
         val sourceRenderYaw = if (sourceFrame != null) snapYawToAxis(sourceYaw, sourcePortalAxis) else sourceYaw
@@ -345,6 +336,9 @@ object OpOpenCorridorPortal : Action {
             val labelPortal = sourceLevel.getBlockEntity(request.sourcePos) as? CorridorPortalBlockEntity
             labelPortal?.setPortalLabel(request.portalLabel)
 
+            sourceLevel.playSound(null, request.sourcePos, ManifestationSounds.PORTAL_OPEN, SoundSource.BLOCKS, 1.0f, 1.0f)
+            targetLevel.playSound(null, request.targetPos, ManifestationSounds.PORTAL_OPEN, SoundSource.BLOCKS, 1.0f, 1.0f)
+
             if (!request.permanentFrameFlow) {
                 val ownershipStore = PortalOwnershipStore.get(server)
                 val newSource = PortalOwnershipStore.PortalEndpoint(request.sourceDimensionId, request.sourcePos.immutable())
@@ -504,6 +498,28 @@ object OpOpenCorridorPortal : Action {
         }
     }
 
+    private fun settleTearOnFloor(level: net.minecraft.server.level.ServerLevel, requested: Vec3): BlockPos {
+        val start = BlockPos.containing(requested)
+        if (!canHoldTear(level, start)) {
+            val above = start.above()
+            return if (canHoldTear(level, above)) above else start
+        }
+
+        for (depth in 0..FLOOR_SEARCH_BLOCKS) {
+            val pos = start.below(depth)
+            if (!canHoldTear(level, pos.below())) {
+                val floorTop = pos.y - CorridorPortalBlockEntity.tearFloorDrop(level, pos)
+                return if (requested.y - floorTop <= FLOOR_SNAP_DISTANCE) pos else start
+            }
+        }
+        return start
+    }
+
+    private fun canHoldTear(level: net.minecraft.server.level.ServerLevel, pos: BlockPos): Boolean {
+        val state = level.getBlockState(pos)
+        return state.isAir || state.canBeReplaced() || state.block == ManifestationBlocks.CORRIDOR_PORTAL_BLOCK
+    }
+
     private fun yawFromFacing(facing: Vec3): Float = Math.toDegrees(atan2(-facing.x, facing.z)).toFloat()
 
     private fun hasCoreSignature(stack: List<Iota>, optionCountAboveCore: Int): Boolean {
@@ -541,12 +557,10 @@ object OpOpenCorridorPortal : Action {
             return false
         }
 
-        // pigment + core
         if (hasCoreSignature(stack, 1)) {
             return true
         }
 
-        // pigment + label + core
         return stack.size >= 5 && isStringLikeType(stack[stack.lastIndex - 1]) && hasCoreSignature(stack, 2)
     }
 
@@ -597,7 +611,6 @@ object OpOpenCorridorPortal : Action {
                     is net.minecraft.network.chat.Component -> return raw.string
                 }
             } catch (_: Throwable) {
-                // Try the next accessor.
             }
         }
 
@@ -634,7 +647,6 @@ object OpOpenCorridorPortal : Action {
                             }
                         }
                     } catch (_: Throwable) {
-                        // Fall through to unsupported format.
                     }
                 }
             }
@@ -649,7 +661,6 @@ object OpOpenCorridorPortal : Action {
                 val method = target.javaClass.methods.firstOrNull { it.name == name && it.parameterCount == 0 } ?: continue
                 return method.invoke(target)
             } catch (_: Throwable) {
-                // Try next accessor.
             }
         }
         return null
@@ -662,6 +673,8 @@ object OpOpenCorridorPortal : Action {
     )
 
     private const val MAX_LABEL_LENGTH = 64
+    private const val FLOOR_SNAP_DISTANCE = 2.0
+    private const val FLOOR_SEARCH_BLOCKS = 2
     private const val PERMANENT_THRESHOLD_OPEN_MEDIA_COST = 35L * MediaConstants.CRYSTAL_UNIT
 
     private fun resolvePortalTint(env: CastingEnvironment, explicitTintOverrideRgb: Int?): PortalTintResolution {

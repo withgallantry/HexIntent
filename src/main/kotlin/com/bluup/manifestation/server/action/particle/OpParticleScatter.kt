@@ -8,21 +8,10 @@ import at.petrak.hexcasting.api.casting.iota.Iota
 import at.petrak.hexcasting.api.casting.iota.ListIota
 import at.petrak.hexcasting.api.casting.iota.Vec3Iota
 import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
-import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import net.minecraft.core.particles.DustParticleOptions
-import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector3f
 
-/**
- * Stack shape on entry (top -> bottom):
- *   particles per point (number, 1..4)
- *   points (list)
- *
- * points list supports two entry shapes:
- *   * vec                -> white particle at vec
- *   * [vec, color vec]   -> colored particle at vec
- */
 object OpParticleScatter : ConstMediaAction {
     override val argc = 2
     private const val MAX_POINTS_PER_CAST = 256
@@ -47,8 +36,7 @@ object OpParticleScatter : ConstMediaAction {
             )
         }
 
-        val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresCasterWill()
-        val level = caster.serverLevel()
+        val level = env.world
 
         for (entry in points) {
             val parsed = parseEntry(entry)

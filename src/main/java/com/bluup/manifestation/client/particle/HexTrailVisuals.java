@@ -177,7 +177,6 @@ public final class HexTrailVisuals {
             }
 
             if (style.mode == RenderMode.SOLID_BEAM) {
-                // Thick centerline plus a subtle rotating halo so it reads as a beam, not a trail.
                 ParticleOptions core = makeParticle(style, untinted, r, g, b, style.scale);
                 mc.level.addParticle(core, x, y, z, 0.0, 0.0, 0.0);
 
@@ -243,7 +242,6 @@ public final class HexTrailVisuals {
                 continue;
             }
 
-            // Keep the existing type-2 look intact.
             ParticleOptions particle = makeParticle(style, untinted, r, g, b, style.scale);
             double vx = (rng.nextDouble() - 0.5) * style.velocity;
             double vy = (rng.nextDouble() - 0.5) * style.velocity;
@@ -332,7 +330,6 @@ public final class HexTrailVisuals {
         if (particleType == 8) {
             drawLineSegment(poseStack, lineBuffer, from, to, r, g, b, 0.95f * fade);
 
-            // Multi-ring offsets fake a thicker beam despite line-width limits.
             double[] radii = {0.020, 0.040, 0.062};
             float[] alphas = {0.78f, 0.56f, 0.34f};
             for (int ring = 0; ring < radii.length; ring++) {
@@ -590,22 +587,21 @@ public final class HexTrailVisuals {
     ) {
         private static Style fromType(int type) {
             return switch (type) {
-                case 1 -> new Style(4, 3, 48, 7.0, 0.028, 0.040, 0.90f, 0.0, null, false, RenderMode.SPARSE_SPARK); // hex_spark
-                // Preserve existing visuals for option 2.
-                case 2 -> new Style(7, 4, 64, 9.0, 0.018, 0.001, 1.35f, 0.0, null, false, RenderMode.CLASSIC_TRAIL); // hex_trail
-                case 3 -> new Style(6, 6, 72, 10.0, 0.004, 0.000, 1.55f, 0.045, null, false, RenderMode.PULSE_BEADS); // hex_beads
-                case 4 -> new Style(4, 4, 50, 8.0, 0.010, 0.002, 1.00f, 0.0, ParticleTypes.END_ROD, false, RenderMode.CLASSIC_TRAIL); // end_rod
-                case 5 -> new Style(8, 8, 78, 12.0, 0.022, 0.000, 1.00f, 0.035, ParticleTypes.WITCH, false, RenderMode.RIBBON); // witch plume
-                case 6 -> new Style(6, 5, 72, 11.0, 0.012, 0.010, 1.00f, 0.0, ParticleTypes.ENCHANT, false, RenderMode.SPARSE_SPARK); // enchant fleck
-                case 7 -> new Style(7, 6, 86, 14.0, 0.006, 0.000, 1.00f, 0.050, ParticleTypes.SOUL_FIRE_FLAME, false, RenderMode.PULSE_BEADS); // soul flame beads
-                case 8 -> new Style(18, 16, 144, 28.0, 0.000, 0.000, 1.65f, 0.045, null, false, RenderMode.SOLID_BEAM); // solid beam
-                case 9 -> new Style(9, 9, 108, 14.0, 0.000, 0.000, 1.05f, 0.175, null, false, RenderMode.DUAL_HELIX); // ring lattice
-                case 10 -> new Style(8, 8, 88, 11.0, 0.004, 0.030, 0.96f, 0.23, null, false, RenderMode.LIGHTNING_ARC); // lightning arc
-                case 11 -> new Style(8, 8, 84, 13.0, 0.004, 0.000, 1.05f, 0.030, null, true, RenderMode.RIBBON); // hex conjure ribbon
-                case 12 -> new Style(5, 4, 56, 8.0, 0.020, 0.030, 0.95f, 0.0, null, true, RenderMode.SPARSE_SPARK); // hex conjure sparks
-                case 13 -> new Style(7, 5, 70, 10.0, 0.014, 0.001, 1.25f, 0.0, null, true, RenderMode.CLASSIC_TRAIL); // hex conjure trail
-                case 14 -> new Style(9, 9, 108, 14.0, 0.000, 0.000, 1.05f, 0.20, null, false, RenderMode.DUAL_HELIX); // dual-helix
-                default -> new Style(8, 8, 84, 15.0, 0.003, 0.000, 1.15f, 0.030, null, false, RenderMode.RIBBON); // hex_dust
+                case 1 -> new Style(4, 3, 48, 7.0, 0.028, 0.040, 0.90f, 0.0, null, false, RenderMode.SPARSE_SPARK);
+                case 2 -> new Style(7, 4, 64, 9.0, 0.018, 0.001, 1.35f, 0.0, null, false, RenderMode.CLASSIC_TRAIL);
+                case 3 -> new Style(6, 6, 72, 10.0, 0.004, 0.000, 1.55f, 0.045, null, false, RenderMode.PULSE_BEADS);
+                case 4 -> new Style(4, 4, 50, 8.0, 0.010, 0.002, 1.00f, 0.0, ParticleTypes.END_ROD, false, RenderMode.CLASSIC_TRAIL);
+                case 5 -> new Style(8, 8, 78, 12.0, 0.022, 0.000, 1.00f, 0.035, ParticleTypes.WITCH, false, RenderMode.RIBBON);
+                case 6 -> new Style(6, 5, 72, 11.0, 0.012, 0.010, 1.00f, 0.0, ParticleTypes.ENCHANT, false, RenderMode.SPARSE_SPARK);
+                case 7 -> new Style(7, 6, 86, 14.0, 0.006, 0.000, 1.00f, 0.050, ParticleTypes.SOUL_FIRE_FLAME, false, RenderMode.PULSE_BEADS);
+                case 8 -> new Style(18, 16, 144, 28.0, 0.000, 0.000, 1.65f, 0.045, null, false, RenderMode.SOLID_BEAM);
+                case 9 -> new Style(9, 9, 108, 14.0, 0.000, 0.000, 1.05f, 0.175, null, false, RenderMode.DUAL_HELIX);
+                case 10 -> new Style(8, 8, 88, 11.0, 0.004, 0.030, 0.96f, 0.23, null, false, RenderMode.LIGHTNING_ARC);
+                case 11 -> new Style(8, 8, 84, 13.0, 0.004, 0.000, 1.05f, 0.030, null, true, RenderMode.RIBBON);
+                case 12 -> new Style(5, 4, 56, 8.0, 0.020, 0.030, 0.95f, 0.0, null, true, RenderMode.SPARSE_SPARK);
+                case 13 -> new Style(7, 5, 70, 10.0, 0.014, 0.001, 1.25f, 0.0, null, true, RenderMode.CLASSIC_TRAIL);
+                case 14 -> new Style(9, 9, 108, 14.0, 0.000, 0.000, 1.05f, 0.20, null, false, RenderMode.DUAL_HELIX);
+                default -> new Style(8, 8, 84, 15.0, 0.003, 0.000, 1.15f, 0.030, null, false, RenderMode.RIBBON);
             };
         }
     }

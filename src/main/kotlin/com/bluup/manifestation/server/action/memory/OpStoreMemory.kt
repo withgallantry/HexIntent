@@ -12,9 +12,6 @@ import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import com.bluup.manifestation.server.mishap.MishapRequiresMemoryCrystalInHand
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Stores any iota under a memory id on the held Memory Crystal.
- */
 object OpStoreMemory : ConstMediaAction {
     override val argc = 2
 

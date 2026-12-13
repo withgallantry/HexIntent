@@ -7,13 +7,6 @@ import at.petrak.hexcasting.api.casting.iota.ListIota
 import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
 import com.bluup.manifestation.server.iota.UiDropdownIota
 
-/**
- * Constructor operator for typed UI dropdown entries.
- *
- * Stack shape on entry (top -> bottom):
- *   label
- *   [string, string, ...]
- */
 object OpUiDropdown : ConstMediaAction {
     override val argc = 2
 

@@ -28,7 +28,6 @@ public final class IntentShifterRuneEffects {
     private static final double RING_RADIUS = 0.32;
     private static final double DECAL_DEPTH_BLOCKS = 0.2;
     private static final double FACE_SURFACE_OFFSET = 0.03;
-    // These constants control the how far from the face the rune ring appears cos it's not a full block width. Maybe I make this a mod config?
     private static final double WORLD_Y_LIFT = 0.08;
     private static final float RUNE_SCALE = 0.018f;
     private static final int FULL_BRIGHT = 0x00F000F0;
@@ -108,8 +107,6 @@ public final class IntentShifterRuneEffects {
                     up = new Vec3(0, 1, 0);
                 }
 
-                // The shifter is a thin decal near one side of the block space, not a full cube.
-                // This places runes relative to the rendered face rather than full-block depth.
                 double renderedFaceCenterAlongOutward = -(0.5 - DECAL_DEPTH_BLOCKS);
                 Vec3 origin = Vec3.atCenterOf(runes.pos)
                     .add(outward.scale(renderedFaceCenterAlongOutward + FACE_SURFACE_OFFSET))

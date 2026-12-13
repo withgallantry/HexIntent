@@ -8,9 +8,6 @@ import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import com.bluup.manifestation.server.mishap.MishapRequiresMemoryCrystalInHand
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Reads the held Memory Crystal id and returns a memory iota.
- */
 object OpMemoryReflection : ConstMediaAction {
     override val argc = 0
 

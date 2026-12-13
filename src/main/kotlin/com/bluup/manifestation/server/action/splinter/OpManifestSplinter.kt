@@ -14,16 +14,10 @@ import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughMedia
 import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
 import com.bluup.manifestation.server.ManifestationConfig
 import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
-import com.bluup.manifestation.server.splinter.SplinterCastEnv
+import com.bluup.manifestation.server.splinter.SplinterEnvironment
+import com.bluup.manifestation.server.splinter.SplinterOwner
 import com.bluup.manifestation.server.splinter.SplinterRuntime
-import net.minecraft.server.level.ServerPlayer
 
-/**
- * Stack shape on entry (top -> bottom):
- *   payload iota list
- *   delay ticks
- *   summon position
- */
 object OpManifestSplinter : Action {
     override fun operate(
         env: at.petrak.hexcasting.api.casting.eval.CastingEnvironment,
@@ -81,11 +75,11 @@ object OpManifestSplinter : Action {
             throw MishapInvalidIota.ofType(posIota, 2, "vector")
         }
 
-        val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresCasterWill()
+        val owner = SplinterOwner.resolve(env) ?: throw MishapRequiresCasterWill()
 
-        if (env is SplinterCastEnv) {
+        if (env is SplinterEnvironment) {
             val mediaCost = try {
-                SplinterRuntime.requestPostCompletionRenew(env, caster, summonPos, delayTicks, image)
+                SplinterRuntime.requestPostCompletionRenew(env, summonPos, delayTicks, image)
             } catch (e: IllegalStateException) {
                 if (e.message == "anchored_relocation") {
                     throw MishapInvalidIota.ofType(posIota, 2, "vector equal to splinter anchor")
@@ -113,7 +107,7 @@ object OpManifestSplinter : Action {
         }
 
         val summonResult = try {
-            SplinterRuntime.prepareSummon(env, caster, summonPos, delayTicks, payload, image)
+            SplinterRuntime.prepareSummon(env, owner, summonPos, delayTicks, payload, image)
         } catch (e: IllegalArgumentException) {
             if (e.message == "payload_too_large") {
                 throw MishapInvalidIota.ofType(payloadIota, 0, "list up to 4024 iotas")
@@ -135,7 +129,7 @@ object OpManifestSplinter : Action {
             throw MishapNotEnoughMedia(summonResult.mediaCost)
         }
 
-        SplinterRuntime.commitSummon(caster.server, summonResult)
+        SplinterRuntime.commitSummon(owner.server, summonResult)
 
         val image2 = image.withUsedOp().copy(stack = stack)
         val sideEffects = if (summonResult.mediaCost > 0L) {

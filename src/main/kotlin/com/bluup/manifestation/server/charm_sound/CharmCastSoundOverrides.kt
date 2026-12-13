@@ -8,9 +8,6 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.item.ItemStack
 
-/**
- * Per-item charm cast sound override flags persisted on the item stack.
- */
 object CharmCastSoundOverrides {
     const val TAG_MUTE_CAST_SOUND = "manifestation_charm_cast_sound_muted"
     const val TAG_CAST_SOUND_ID = "manifestation_charm_cast_sound_id"
@@ -41,9 +38,6 @@ object CharmCastSoundOverrides {
         KotlinNbtCompat.putString(stack, TAG_CAST_SOUND_ID, soundId)
     }
 
-    /**
-     * Returns true if cast sound was fully handled (muted or custom sound played).
-     */
     fun handlePostCastSound(player: ServerPlayer, world: ServerLevel, stack: ItemStack): Boolean {
         if (KotlinNbtCompat.getBoolean(stack, TAG_MUTE_CAST_SOUND)) {
             return true

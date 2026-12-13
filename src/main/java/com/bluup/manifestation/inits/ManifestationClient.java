@@ -1,11 +1,16 @@
 package com.bluup.manifestation.client;
 
 import com.bluup.manifestation.Manifestation;
+import com.bluup.manifestation.client.menu.projection.MenuProjector;
+import com.bluup.manifestation.client.menu.projection.ProjectorLensOverlay;
 import com.bluup.manifestation.client.menu.ui.MenuScreen;
 import com.bluup.manifestation.client.menu.ui.MenuShaders;
 import com.bluup.manifestation.client.hud.StaffBatteryHudOverlay;
 import com.bluup.manifestation.client.render.CorridorPortalBlockEntityRenderer;
+import com.bluup.manifestation.client.render.CorridorPortalShader;
 import com.bluup.manifestation.client.render.EquationSynthBlockEntityRenderer;
+import com.bluup.manifestation.client.equation_synth.EquationShaderLibrary;
+import com.bluup.manifestation.client.equation_synth.EquationSynthScreen;
 import com.bluup.manifestation.client.render.IntentRelayBlockEntityRenderer;
 import com.bluup.manifestation.client.render.MindVaultBlockEntityRenderer;
 import com.bluup.manifestation.common.ManifestationNetworking;
@@ -22,6 +27,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 
@@ -29,11 +35,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Client entrypoint. Runs on every client, both connected-to-dedicated-server
- * and singleplayer.
- *
- */
 public final class ManifestationClient implements ClientModInitializer {
 
     private static final int MAX_STATE_UPDATES = 1024;
@@ -74,6 +75,7 @@ public final class ManifestationClient implements ClientModInitializer {
         HexReliquaryLensOverlay.register();
         IntentShifterLensOverlay.register();
         MindVaultLensOverlay.register();
+        ProjectorLensOverlay.register();
         IntentShifterRuneEffects.register();
         SplinterVisuals.register();
         HexTrailVisuals.register();
@@ -81,6 +83,9 @@ public final class ManifestationClient implements ClientModInitializer {
         SpellCircleVisuals.register();
         StaffBatteryHudOverlay.register();
         MenuShaders.register();
+        MenuProjector.register();
+        EquationShaderLibrary.register();
+        CorridorPortalShader.register();
 
         ItemTooltipCallback.EVENT.register((stack, context, lines) -> {
             if (stack.isEmpty() || stack.is(ManifestationItems.MEMORY_CRYSTAL)) {
@@ -98,7 +103,6 @@ public final class ManifestationClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(
                 ManifestationNetworking.SHOW_MENU_S2C,
                 (client, handler, buf, responseSender) -> {
-                    // Decode on the networking thread - it's cheap and pure.
                     final MenuPayload payload;
                     try {
                         payload = MenuPayload.read(buf);
@@ -108,7 +112,6 @@ public final class ManifestationClient implements ClientModInitializer {
                         return;
                     }
 
-                    // But open the screen on the render thread.
                     client.execute(() -> openMenu(client, payload));
                 }
         );
@@ -135,11 +138,39 @@ public final class ManifestationClient implements ClientModInitializer {
                     }
 
                     client.execute(() -> {
-                        // Only the menu these updates were written for; stale ones are dropped.
                         if (client.screen instanceof MenuScreen screen && screen.sessionToken().equals(token)) {
                             screen.applyStateUpdates(updates);
                         }
                     });
+                }
+        );
+
+        ClientPlayNetworking.registerGlobalReceiver(
+                ManifestationNetworking.PROJECTOR_STATE_S2C,
+                (client, handler, buf, responseSender) -> {
+                    final BlockPos pos;
+                    final UUID menuId;
+                    final boolean answer;
+                    final Map<Integer, MenuEntryState> states = new LinkedHashMap<>();
+                    try {
+                        pos = buf.readBlockPos();
+                        menuId = buf.readUUID();
+                        answer = buf.readBoolean();
+                        int count = buf.readVarInt();
+                        if (count < 0 || count > MAX_STATE_UPDATES) {
+                            Manifestation.LOGGER.warn("Manifestation: ignoring projector state packet with {} updates", count);
+                            return;
+                        }
+                        for (int i = 0; i < count; i++) {
+                            int index = buf.readVarInt();
+                            states.put(index, MenuEntryState.read(buf));
+                        }
+                    } catch (Throwable t) {
+                        Manifestation.LOGGER.error("Manifestation: failed to decode projector state packet", t);
+                        return;
+                    }
+
+                    client.execute(() -> MenuProjector.receiveState(pos, menuId, answer, states));
                 }
         );
 
@@ -168,16 +199,12 @@ public final class ManifestationClient implements ClientModInitializer {
             state.clear();
         }
 
-        // A menu already on screen is replaced rather than kept: opening a menu
-        // replaces the server session, so the old screen could no longer
-        // dispatch. This is also how an Intent Button rebuilds its own menu.
         if (state.isActive()) {
             Manifestation.LOGGER.debug(
                     "Manifestation: menu arrived while another is active; replacing it.");
         }
 
         InteractionHand hand = payload.hand();
-        // Swap screens first: the old MenuScreen clears the active state as it is removed.
         mc.setScreen(new MenuScreen(payload, hand));
         state.open(payload, hand);
     }

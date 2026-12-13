@@ -8,7 +8,7 @@ object ManifestationSplinterFrameContext {
     data class Context(
         val splinterId: UUID,
         val ownerId: UUID,
-        val ownerPlayer: ServerPlayer,
+        val ownerPlayer: ServerPlayer?,
         val level: ServerLevel,
         val state: SplinterStateStore,
         val debugTelemetry: Boolean,

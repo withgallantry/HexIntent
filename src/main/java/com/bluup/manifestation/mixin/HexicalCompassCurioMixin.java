@@ -13,9 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
-/**
- * Compass has it's own charm cast sound logic, needs it's own mixin to override it.
- */
 @Mixin(value = CompassCurio.class, remap = false)
 public abstract class HexicalCompassCurioMixin {
     @Inject(

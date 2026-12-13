@@ -48,7 +48,6 @@ data class SplinterAdvancedConfig(
 
 object SplinterPerformanceTuning {
     
-    // This seems best for servers. Defaulted to this.
     private val SAFE = SplinterResolvedTuning(
         globalBudgetMicrosPerTick = 20_000L,
         opsPerSlice = 5_000,
@@ -91,7 +90,6 @@ object SplinterPerformanceTuning {
         debugSliceTelemetry = false
     )
 
-    // Blast has SOME limits but is effectively unthrottled.
     private val BLAST = SplinterResolvedTuning(
         globalBudgetMicrosPerTick = 10_000_000L,
         opsPerSlice = 50_000_000,

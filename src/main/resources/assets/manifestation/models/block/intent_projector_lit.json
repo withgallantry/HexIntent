@@ -1,0 +1,6 @@
+{
+  "parent": "manifestation:block/intent_projector",
+  "textures": {
+    "top": "hexcasting:block/circle/impetus/back_lit"
+  }
+}

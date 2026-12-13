@@ -8,14 +8,6 @@ import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
 import com.bluup.manifestation.server.iota.UiButtonIota
 import net.minecraft.network.chat.Component
 
-/**
- * Constructor operator for Intent Submit Button (registry id intent_button):
- * casts its patterns and closes the menu. This is the original button.
- *
- * Stack shape on entry (top -> bottom):
- *   label
- *   [action, action, ...]
- */
 object OpUiButton : ConstMediaAction {
     override val argc = 2
 
@@ -23,11 +15,6 @@ object OpUiButton : ConstMediaAction {
         listOf(buildButton(args, keepOpen = false))
 }
 
-/**
- * Constructor operator for Intent Button: same stack shape as the submit
- * button, but the menu stays open after the click so state can be changed in
- * place.
- */
 object OpUiKeepOpenButton : ConstMediaAction {
     override val argc = 2
 

@@ -22,7 +22,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector2i;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -110,6 +112,8 @@ public final class MenuScreen extends Screen {
 
     private final MenuPayload menu;
     private final InteractionHand hand;
+    @Nullable
+    private final Host host;
     private final MenuPalette palette;
     private final boolean classic;
     private final Metrics m;
@@ -155,6 +159,16 @@ public final class MenuScreen extends Screen {
     private long dismissAtMs = -1L;
     @Nullable
     private Component pendingTooltip;
+
+    public interface Host {
+        void dispatch(MenuScreen screen, int entryIndex, List<Integer> inputOrder);
+    }
+
+    public record PanelBounds(int x, int y, int w, int h) {
+        public boolean contains(double px, double py, double margin) {
+            return px >= x - margin && px < x + w + margin && py >= y - margin && py < y + h + margin;
+        }
+    }
 
     private record EntryBounds(int x, int y, int w, int h) {
     }
@@ -780,11 +794,16 @@ public final class MenuScreen extends Screen {
     }
 
     public MenuScreen(MenuPayload menu, InteractionHand hand) {
+        this(menu, hand, null);
+    }
+
+    public MenuScreen(MenuPayload menu, InteractionHand hand, @Nullable Host host) {
         super(menu.title());
         this.menu = menu;
         this.hand = hand;
+        this.host = host;
         this.palette = MenuPalette.of(menu.theme());
-        this.classic = ManifestationConfig.INSTANCE.classicMenus();
+        this.classic = host == null && ManifestationConfig.INSTANCE.classicMenus();
         this.m = classic ? Metrics.CLASSIC : Metrics.MODERN;
 
         List<MenuEntry> entries = menu.entries();
@@ -801,6 +820,24 @@ public final class MenuScreen extends Screen {
 
     public UUID sessionToken() {
         return menu.sessionToken();
+    }
+
+    public PanelBounds panelBounds() {
+        return new PanelBounds(panelX, panelY, panelW, panelH);
+    }
+
+    public boolean isTextInputFocused() {
+        return !dismissing() && getFocused() instanceof EditBox box && box.canConsumeInput();
+    }
+
+    public void releaseInputFocus() {
+        this.setFocused(null);
+    }
+
+    private void closeNow() {
+        if (this.minecraft != null) {
+            this.minecraft.setScreen(null);
+        }
     }
 
     @Override
@@ -1332,6 +1369,11 @@ public final class MenuScreen extends Screen {
             entryStates[index] = MenuEntryState.dropdown(dropdown.selectedIndex()));
     }
 
+    public Map<Integer, MenuEntryState> inputStates() {
+        captureWidgetState();
+        return inputStateSnapshot();
+    }
+
     private Map<Integer, MenuEntryState> inputStateSnapshot() {
         Map<Integer, MenuEntryState> out = new LinkedHashMap<>();
         for (int i = 0; i < entryStates.length; i++) {
@@ -1412,11 +1454,25 @@ public final class MenuScreen extends Screen {
             return;
         }
 
-        spawnClickFlare();
+        if (host == null) {
+            spawnClickFlare();
+        }
         captureWidgetState();
         List<MenuActionSender.InputDatum> inputs = collectInputValues();
-        Map<Integer, MenuEntryState> states = inputStateSnapshot();
 
+        if (host != null) {
+            int index = menu.entries().indexOf(entry);
+            if (index >= 0) {
+                List<Integer> inputOrder = new ArrayList<>(inputs.size());
+                for (MenuActionSender.InputDatum input : inputs) {
+                    inputOrder.add(input.order());
+                }
+                host.dispatch(this, index, inputOrder);
+            }
+            return;
+        }
+
+        Map<Integer, MenuEntryState> states = inputStateSnapshot();
         if (entry.keepOpen()) {
          
             MenuActionSender.send(entry, menu.sessionToken(), inputs, states);
@@ -1428,7 +1484,7 @@ public final class MenuScreen extends Screen {
         if (this.minecraft != null) {
             closeAfterSelection = true;
             if (classic) {
-                this.minecraft.setScreen(null);
+                closeNow();
             } else {
                 startDismiss();
             }
@@ -1511,7 +1567,7 @@ public final class MenuScreen extends Screen {
         if (text == null || text.isEmpty()) {
             return true;
         }
-        return text.matches("[-+]?((\\d+\\.?\\d*)|(\\.\\d*))([eE][-+]?\\d*)?");
+        return text.matches("[-+]?(((\\d+\\.?\\d*)|(\\.\\d*))([eE][-+]?\\d*)?)?");
     }
 
     private static Double parseStrictDouble(String text) {
@@ -1541,9 +1597,10 @@ public final class MenuScreen extends Screen {
             return;
         }
 
-        double px = this.minecraft.player.getX();
-        double py = this.minecraft.player.getY() + 1.2;
-        double pz = this.minecraft.player.getZ();
+        Vec3 origin = this.minecraft.player.position().add(0.0, 1.2, 0.0);
+        double px = origin.x;
+        double py = origin.y;
+        double pz = origin.z;
 
         for (int i = 0; i < 6; i++) {
             double vx = (this.minecraft.level.random.nextDouble() - 0.5) * 0.06;
@@ -1555,7 +1612,7 @@ public final class MenuScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (dismissing()) {
+        if (dismissing() || host != null) {
             return;
         }
 
@@ -1565,7 +1622,7 @@ public final class MenuScreen extends Screen {
             ActiveMenuState.get().clearAndSuppressReopen(menu);
         }
         if (classic) {
-            super.onClose();
+            closeNow();
             return;
         }
         startDismiss();
@@ -1609,7 +1666,9 @@ public final class MenuScreen extends Screen {
 
     @Override
     public void removed() {
-        ActiveMenuState.get().clear();
+        if (host == null) {
+            ActiveMenuState.get().clear();
+        }
         super.removed();
     }
 
@@ -1627,7 +1686,7 @@ public final class MenuScreen extends Screen {
 
         if (dismissing() && Util.getMillis() - dismissAtMs >= (long) (DISMISS_SECONDS * 1000.0f)
             && this.minecraft != null && this.minecraft.screen == this) {
-            this.minecraft.setScreen(null);
+            closeNow();
         }
     }
 
@@ -1655,9 +1714,11 @@ public final class MenuScreen extends Screen {
         MenuPainter.setTime(elapsed);
         pendingTooltip = null;
 
-        graphics.setColor(1.0f, 1.0f, 1.0f, backdrop);
-        this.renderBackground(graphics);
-        graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+        if (host == null) {
+            graphics.setColor(1.0f, 1.0f, 1.0f, backdrop);
+            this.renderBackground(graphics);
+            graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+        }
 
         RadialGeometry geometry = radialGeometry;
         if (geometry != null) {
@@ -1697,10 +1758,33 @@ public final class MenuScreen extends Screen {
             return;
         }
         if (pendingTooltip != null) {
-            graphics.renderTooltip(this.font, pendingTooltip, mouseX, mouseY);
+            drawTooltip(graphics, pendingTooltip, mouseX, mouseY);
         } else {
             renderRadialLabelTooltip(graphics, mouseX, mouseY);
         }
+    }
+
+    private void drawTooltip(GuiGraphics graphics, Component text, int mouseX, int mouseY) {
+        if (host == null) {
+            graphics.renderTooltip(this.font, text, mouseX, mouseY);
+            return;
+        }
+        int canvasW = this.width;
+        int canvasH = this.height;
+        graphics.renderTooltip(
+            this.font,
+            this.font.split(text, Math.max(64, canvasW - 24)),
+            (screenW, screenH, x, y, tooltipW, tooltipH) -> {
+                int left = x + 12;
+                if (left + tooltipW + 4 > canvasW) {
+                    left = Math.max(4, x - 16 - tooltipW);
+                }
+                int top = Mth.clamp(y - 12, 4, Math.max(4, canvasH - tooltipH - 4));
+                return new Vector2i(left, top);
+            },
+            mouseX,
+            mouseY
+        );
     }
 
     private static float phase(float elapsed, float delay, float duration) {
@@ -1959,7 +2043,7 @@ public final class MenuScreen extends Screen {
         if (hovered >= 0) {
             Component tooltip = radialTruncatedTooltips.get(hovered);
             if (tooltip != null) {
-                graphics.renderTooltip(this.font, tooltip, mouseX, mouseY);
+                drawTooltip(graphics, tooltip, mouseX, mouseY);
             }
         }
     }

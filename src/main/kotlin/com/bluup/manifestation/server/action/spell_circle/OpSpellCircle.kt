@@ -15,15 +15,6 @@ import com.bluup.manifestation.server.ManifestationServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.nbt.CompoundTag
 
-/**
- * Stack shape on entry (top -> bottom):
- *   optional angle vector (vector, projected onto circle plane)
- *   optional size tier (number 1..6, default 3)
- *   lifetime ticks (number)
- *   circle facing (vector)
- *   circle origin (vector)
- *   patterns (list of pattern iotas)
- */
 object OpSpellCircle : VarargConstMediaAction {
     private const val MAX_PATTERNS = 48
     private const val MAX_TICKS = 1200

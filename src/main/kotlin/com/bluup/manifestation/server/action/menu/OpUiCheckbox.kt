@@ -7,13 +7,6 @@ import at.petrak.hexcasting.api.casting.iota.Iota
 import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
 import com.bluup.manifestation.server.iota.UiCheckboxIota
 
-/**
- * Constructor operator for typed checkbox entries.
- *
- * Stack shape on entry (top -> bottom):
- *   label
- *   checked
- */
 object OpUiCheckbox : ConstMediaAction {
     override val argc = 2
 

@@ -16,9 +16,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Staff variant with expanded ambit and reduced media consumption.
- */
 public class ItemEmpoweredStaff extends ItemManifestationStaff {
     private static final AttributeModifier AMBIT_BONUS = new AttributeModifier(
         UUID.fromString("1b5b45f1-3010-4f7e-bd7f-c45faa26d9a7"),

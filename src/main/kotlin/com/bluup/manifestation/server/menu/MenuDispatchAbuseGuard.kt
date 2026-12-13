@@ -4,12 +4,6 @@ import com.bluup.manifestation.Manifestation
 import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
 
-/**
- * Lightweight anti-abuse guard for menu dispatch packets.
- *
- * Designed to be invisible during normal play while throttling synthetic
- * packet spam before expensive iota deserialization and execution.
- */
 object MenuDispatchAbuseGuard {
     private const val STALE_ENTRY_MS = 10 * 60_000L
     private const val LOG_THROTTLE_MS = 5_000L
@@ -57,7 +51,6 @@ object MenuDispatchAbuseGuard {
             return true
         }
 
-        // Decay violation level after sustained good behavior.
         if (state.lastViolationNanos > 0L) {
             val sinceLastViolationMs = nanosToMillis(now - state.lastViolationNanos)
             if (sinceLastViolationMs >= violationDecayMs) {

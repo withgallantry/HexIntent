@@ -13,12 +13,6 @@ import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughMedia
 import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
 import net.minecraft.nbt.CompoundTag
 
-/**
- * A constant-media action with variable arg count determined from the top of stack.
- * (Copied from Hexal)
- *
- * [stack] passed to [argc] is reversed: index 0 is the stack top.
- */
 interface VarargConstMediaAction : Action {
     val mediaCost: Long
         get() = 0

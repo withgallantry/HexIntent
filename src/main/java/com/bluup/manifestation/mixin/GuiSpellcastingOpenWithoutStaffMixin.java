@@ -26,7 +26,6 @@ public abstract class GuiSpellcastingOpenWithoutStaffMixin {
         cancellable = true
     )
     private void manifestation$keepOpenWhenOpenedWithoutStaff(CallbackInfo ci) {
-        // don't strictly need it but my defensive programming side will not let me remove, it's cheap :P
         var player = Minecraft.getInstance().player;
         if (player == null) {
             return;

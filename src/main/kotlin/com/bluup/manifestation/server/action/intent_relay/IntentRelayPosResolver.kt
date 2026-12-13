@@ -5,12 +5,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
 
-/**
- * Resolves a relay position from a candidate vector-derived block pos.
- *
- * If the candidate points at the support block (common with raycasts), this
- * searches adjacent blocks for an attached intent relay that uses that support.
- */
 object IntentRelayPosResolver {
 
     fun resolve(level: ServerLevel, candidate: BlockPos): BlockPos? {

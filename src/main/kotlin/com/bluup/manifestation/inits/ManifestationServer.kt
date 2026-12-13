@@ -5,6 +5,7 @@ import at.petrak.hexcasting.api.HexAPI
 import at.petrak.hexcasting.api.casting.castables.Action
 import at.petrak.hexcasting.api.casting.iota.Iota
 import at.petrak.hexcasting.api.casting.iota.IotaType
+import at.petrak.hexcasting.api.casting.eval.CastingEnvironment
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage
 import at.petrak.hexcasting.api.casting.math.HexDir
 import at.petrak.hexcasting.api.casting.math.HexPattern
@@ -57,6 +58,7 @@ import com.bluup.manifestation.server.action.OpUiSlider
 import com.bluup.manifestation.server.action.MenuOpenLoopGuard
 import com.bluup.manifestation.server.block.EquationSynthBlockEntity
 import com.bluup.manifestation.server.block.ManifestationBlocks
+import com.bluup.manifestation.server.sound.ManifestationSounds
 import com.bluup.manifestation.server.item.ManifestationItems
 import com.bluup.manifestation.server.item.ManifestationMenus
 import com.bluup.manifestation.server.iota.EquationParticleIota
@@ -80,10 +82,6 @@ import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.phys.Vec3
 import java.util.UUID
 
-/**
- * Server entrypoint for Manifestation.
- * Registers menu actions, UI iota types, and the menu dispatch packet handler.
- */
 object ManifestationServer : ModInitializer {
 
     private const val MAX_INPUTS = 80
@@ -101,6 +99,7 @@ object ManifestationServer : ModInitializer {
         ManifestationConfig.load()
         ManifestationItems.register()
         ManifestationBlocks.register()
+        ManifestationSounds.register()
         ManifestationRecipes.register()
         ManifestationMenus.register()
 
@@ -110,6 +109,8 @@ object ManifestationServer : ModInitializer {
         registerC2SReceivers()
         registerLifecycleCleanup()
         SplinterRuntime.register()
+        MenuHexReader.register()
+        ProjectionSync.register()
 
         Manifestation.LOGGER.info(
             "Manifestation: registered menu constructors, menu actions, ui iota types, and dispatch receiver."
@@ -146,7 +147,6 @@ object ManifestationServer : ModInitializer {
             StaffCastSoundController.clearForPlayer(newPlayer.uuid)
         })
 
-        // Push Set Intent State changes to open menus once per tick.
         ServerTickEvents.END_SERVER_TICK.register(ServerTickEvents.EndTick { server ->
             MenuSessionRegistry.flushStateUpdates(server)
         })
@@ -220,9 +220,6 @@ object ManifestationServer : ModInitializer {
         )
     }
 
-    /**
-     * Wire up the menu-dispatch packet receiver.
-     */
     private fun registerC2SReceivers() {
         ServerPlayNetworking.registerGlobalReceiver(
             ManifestationNetworking.DISPATCH_ACTION_C2S
@@ -314,7 +311,6 @@ object ManifestationServer : ModInitializer {
                 return@registerGlobalReceiver
             }
 
-            // Whether the button keeps the menu open, then every input state in the menu.
             val keepOpen: Boolean
             val clientStates = HashMap<Int, MenuEntryState>()
             try {
@@ -342,7 +338,6 @@ object ManifestationServer : ModInitializer {
                 return@registerGlobalReceiver
             }
 
-            // Cast execution and session writes must run on the server thread.
             server.execute {
                 val resolved = if (keepOpen) {
                     MenuSessionRegistry.resolveKeepOpen(player, sessionToken)
@@ -385,6 +380,72 @@ object ManifestationServer : ModInitializer {
         }
 
         ServerPlayNetworking.registerGlobalReceiver(
+            ManifestationNetworking.PROJECTOR_ACTION_C2S
+        ) { server, player, _, buf, _ ->
+            if (!MenuDispatchAbuseGuard.shouldAllow(player)) {
+                return@registerGlobalReceiver
+            }
+            val pos: BlockPos
+            val menuId: UUID
+            val entryIndex: Int
+            val inputOrder = mutableListOf<Int>()
+            try {
+                pos = buf.readBlockPos()
+                menuId = buf.readUUID()
+                entryIndex = buf.readVarInt()
+                val orderCount = buf.readVarInt()
+                if (orderCount < 0 || orderCount > MAX_INPUTS) {
+                    return@registerGlobalReceiver
+                }
+                repeat(orderCount) {
+                    inputOrder.add(buf.readVarInt())
+                }
+            } catch (t: Throwable) {
+                Manifestation.LOGGER.warn(
+                    "Manifestation dispatch: rejecting malformed projector click from {}",
+                    player.name.string,
+                    t
+                )
+                return@registerGlobalReceiver
+            }
+
+            server.execute {
+                IntentProjection.handleClick(player, pos, menuId, entryIndex, inputOrder)
+            }
+        }
+
+        ServerPlayNetworking.registerGlobalReceiver(
+            ManifestationNetworking.PROJECTOR_EDIT_C2S
+        ) { server, player, _, buf, _ ->
+            val pos: BlockPos
+            val menuId: UUID
+            val edits = LinkedHashMap<Int, MenuEntryState>()
+            try {
+                pos = buf.readBlockPos()
+                menuId = buf.readUUID()
+                val count = buf.readVarInt()
+                if (count < 0 || count > MAX_STATE_ENTRIES) {
+                    return@registerGlobalReceiver
+                }
+                repeat(count) {
+                    val index = buf.readVarInt()
+                    edits[index] = MenuEntryState.read(buf)
+                }
+            } catch (t: Throwable) {
+                Manifestation.LOGGER.warn(
+                    "Manifestation dispatch: rejecting malformed projector edit from {}",
+                    player.name.string,
+                    t
+                )
+                return@registerGlobalReceiver
+            }
+
+            server.execute {
+                IntentProjection.handleEdit(player, pos, menuId, edits)
+            }
+        }
+
+        ServerPlayNetworking.registerGlobalReceiver(
             ManifestationNetworking.WRITE_EQUATION_PARTICLE_C2S
         ) { server, player, _, buf, _ ->
             val pos = buf.readBlockPos()
@@ -419,13 +480,14 @@ object ManifestationServer : ModInitializer {
                 val normalized = try {
                     config.validateStrict()
                     val out = config.normalized()
-                    EquationEvaluator.compile(out.xExpr())
-                    EquationEvaluator.compile(out.yExpr())
-                    EquationEvaluator.compile(out.zExpr())
+                    val values = EquationEvaluator.parseValues(out.namedValues())
+                    EquationEvaluator.compile(out.xExpr(), values)
+                    EquationEvaluator.compile(out.yExpr(), values)
+                    EquationEvaluator.compile(out.zExpr(), values)
                     if (out.colorMode() == "expression") {
-                        EquationEvaluator.compile(out.colorExprR())
-                        EquationEvaluator.compile(out.colorExprG())
-                        EquationEvaluator.compile(out.colorExprB())
+                        EquationEvaluator.compile(out.colorExprR(), values)
+                        EquationEvaluator.compile(out.colorExprG(), values)
+                        EquationEvaluator.compile(out.colorExprB(), values)
                     }
                     val evalCost = EquationParticleGenerator.estimateEvalCost(out)
                     if (evalCost > MAX_EQUATION_EVAL_BUDGET_SERVER) {
@@ -478,6 +540,10 @@ object ManifestationServer : ModInitializer {
             raw.startsWith("equation_budget") -> "equation exceeds evaluation budget"
             raw.startsWith("empty_expression") -> "equations cannot be empty"
             raw.startsWith("unknown_function") -> "equation contains an unknown function"
+            raw.startsWith("unknown_name") -> "equation uses a name that isn't defined"
+            raw.startsWith("named_values_too_long") -> "named values are too long"
+            raw.startsWith("too_many_values") -> "too many named values (max ${EquationEvaluator.MAX_VALUES})"
+            raw.startsWith("value_") -> "a named value is invalid"
             raw.startsWith("bad_char") -> "equation contains invalid characters"
             raw.startsWith("invalid_arity") -> "function argument count is invalid"
             else -> "invalid equation"
@@ -489,7 +555,8 @@ object ManifestationServer : ModInitializer {
         player: ServerPlayer,
         payload: MenuPayload,
         circleContext: MenuSessionRegistry.CircleContext?,
-        sessionImage: CastingImage
+        sessionImage: CastingImage,
+        env: CastingEnvironment
     ) {
         val buf = PacketByteBufs.create()
 
@@ -497,7 +564,8 @@ object ManifestationServer : ModInitializer {
             player,
             payload,
             circleContext,
-            sessionImage.serializeToNbt()
+            sessionImage.serializeToNbt(),
+            env
         )
         payloadWithSession.write(buf)
         ServerPlayNetworking.send(player, ManifestationNetworking.SHOW_MENU_S2C, buf)
@@ -520,7 +588,8 @@ object ManifestationServer : ModInitializer {
 
     @JvmStatic
     fun sendHexTrailTo(
-        player: ServerPlayer?, // nullable for backward compat, but unused
+        level: ServerLevel,
+        sourceId: UUID,
         position: net.minecraft.world.phys.Vec3,
         colorStart: net.minecraft.world.phys.Vec3,
         colorEnd: net.minecraft.world.phys.Vec3,
@@ -528,15 +597,12 @@ object ManifestationServer : ModInitializer {
         trailId: Long,
         particleType: Int
     ) {
-        val source = player ?: return
-        val level = source.serverLevel()
-        // Broadcast to all players within 32 blocks of the trail position
         val radius = 128.0
         for (other in level.server.playerList.players) {
             if (other.serverLevel() == level && other.position().distanceTo(position) <= radius) {
                 val buf = PacketByteBufs.create()
                 buf.writeUtf(level.dimension().location().toString())
-                buf.writeUUID(source.uuid)
+                buf.writeUUID(sourceId)
                 buf.writeLong(trailId)
                 buf.writeDouble(position.x)
                 buf.writeDouble(position.y)
@@ -556,14 +622,14 @@ object ManifestationServer : ModInitializer {
 
     @JvmStatic
     fun sendEquationCloudTo(
-        player: ServerPlayer,
+        level: ServerLevel,
+        sourceId: UUID,
         origin: net.minecraft.world.phys.Vec3,
         cloudId: Long,
         equation: EquationParticleIota,
         followEntityId: Int? = null,
         followOffset: net.minecraft.world.phys.Vec3? = null
     ) {
-        val level = player.serverLevel()
         val radius = 128.0
         var recipients = 0
         for (other in level.server.playerList.players) {
@@ -573,7 +639,7 @@ object ManifestationServer : ModInitializer {
 
             val buf = PacketByteBufs.create()
             buf.writeUtf(level.dimension().location().toString())
-            buf.writeUUID(player.uuid)
+            buf.writeUUID(sourceId)
             buf.writeLong(cloudId)
             buf.writeDouble(origin.x)
             buf.writeDouble(origin.y)
@@ -609,7 +675,8 @@ object ManifestationServer : ModInitializer {
                 equation.gradientEndB,
                 equation.colorExprR,
                 equation.colorExprG,
-                equation.colorExprB
+                equation.colorExprB,
+                equation.namedValues
             )
             buf.writeNbt(config.serializeToNbt())
             buf.writeUtf(equation.animationPreset, 32)
@@ -623,8 +690,8 @@ object ManifestationServer : ModInitializer {
         if (ManifestationConfig.splinterDebugSliceTelemetry()) {
             if (recipients == 0) {
                 Manifestation.LOGGER.warn(
-                    "Equation cloud send had no recipients: sourcePlayer={}, dim={}, id={}, origin=({}, {}, {}), radius={}",
-                    player.name.string,
+                    "Equation cloud send had no recipients: source={}, dim={}, id={}, origin=({}, {}, {}), radius={}",
+                    sourceId,
                     level.dimension().location(),
                     cloudId,
                     origin.x,
@@ -634,8 +701,8 @@ object ManifestationServer : ModInitializer {
                 )
             } else {
                 Manifestation.LOGGER.warn(
-                    "Equation cloud sent: sourcePlayer={}, dim={}, id={}, recipients={}, points={}, anim={}, speed={}, duration={}",
-                    player.name.string,
+                    "Equation cloud sent: source={}, dim={}, id={}, recipients={}, points={}, anim={}, speed={}, duration={}",
+                    sourceId,
                     level.dimension().location(),
                     cloudId,
                     recipients,

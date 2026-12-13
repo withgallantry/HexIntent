@@ -14,7 +14,6 @@ out vec4 fragColor;
 const float PI = 3.14159265;
 const float TAU = 6.28318531;
 
-// Sine-free hash because some older drivers can't use sine
 float hash1(float n) {
     n = fract(n * 0.1031);
     n *= n + 33.33;
@@ -77,7 +76,7 @@ void main() {
         discard;
     }
 
-    float angS = r > 1.0e-4 ? atan(p.x, -p.y) : 0.0;  // 0 at the top, clockwise, -PI..PI
+    float angS = r > 1.0e-4 ? atan(p.x, -p.y) : 0.0;
     float ang = angS < 0.0 ? angS + TAU : angS;
 
  

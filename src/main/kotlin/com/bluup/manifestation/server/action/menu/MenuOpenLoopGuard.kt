@@ -6,12 +6,6 @@ import com.bluup.manifestation.server.ManifestationConfig
 import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
 
-/**
- * Detects rapid repeated opens of the same menu for a player.
- *
- * This specifically protects against looping circles repeatedly invoking
- * CREATE_LIST_MENU / CREATE_GRID_MENU with an identical payload.
- */
 object MenuOpenLoopGuard {
     private data class PlayerOpenState(
         val menuSignature: Int,
@@ -27,9 +21,6 @@ object MenuOpenLoopGuard {
         recentByPlayer.remove(playerId)
     }
 
-    /**
-     * @return true if this open attempt should mishap due to burst repeats.
-     */
     fun shouldMishap(player: ServerPlayer, payload: MenuPayload, nowMs: Long = System.currentTimeMillis()): Boolean {
         val key = player.uuid
         val menuSig = signatureOf(payload)

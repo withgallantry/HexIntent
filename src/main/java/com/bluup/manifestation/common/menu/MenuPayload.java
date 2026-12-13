@@ -8,13 +8,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * The full menu definition as it travels over the wire from server to client.
- *
- * <p>A payload carries the display title, the ordered list of selectable entries,
- * the layout mode (list vs grid), and for grid layout the column count the
- * player asked for.
- */
 public final class MenuPayload {
 
     public enum Layout {

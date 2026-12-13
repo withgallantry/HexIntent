@@ -5,10 +5,6 @@ import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import java.util.UUID
 
-/**
- * Plays a soft custom cast sound for manifestation staffs with a short cooldown,
- * so frequent casting stays readable without becoming fatiguing.
- */
 object StaffCastSoundController {
     fun playIfDue(player: ServerPlayer) {
         val level = player.serverLevel()
@@ -27,6 +23,5 @@ object StaffCastSoundController {
     }
 
     fun clearForPlayer(@Suppress("UNUSED_PARAMETER") playerId: UUID) {
-        // No-op: custom cast audio no longer tracks per-player cooldown state.
     }
 }

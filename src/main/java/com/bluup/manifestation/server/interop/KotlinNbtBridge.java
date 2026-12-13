@@ -6,9 +6,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * Java bridge for Hex Casting's NBTHelper.
- */
 public final class KotlinNbtBridge {
     private KotlinNbtBridge() {
     }

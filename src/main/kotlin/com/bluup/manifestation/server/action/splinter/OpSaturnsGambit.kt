@@ -15,13 +15,10 @@ import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
 import com.bluup.manifestation.server.ManifestationConfig
 import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import com.bluup.manifestation.server.splinter.SplinterCastEnv
+import com.bluup.manifestation.server.splinter.SplinterOwner
 import com.bluup.manifestation.server.splinter.SplinterRuntime
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Stack shape on entry (top -> bottom):
- *   pattern list
- */
 object OpSaturnsGambit : Action {
     override fun operate(
         env: CastingEnvironment,
@@ -40,19 +37,19 @@ object OpSaturnsGambit : Action {
             throw MishapInvalidIota.ofType(payloadIota, 0, "list of patterns")
         }
 
+        val playerEnv = env as? PlayerBasedCastEnv ?: throw MishapRequiresCasterWill()
         val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresCasterWill()
+        val owner = SplinterOwner.resolve(env) ?: throw MishapRequiresCasterWill()
         val summonResult = try {
             SplinterRuntime.prepareSummon(
-            env,
-                caster,
+                env,
+                owner,
                 caster.position(),
                 0L,
                 patternEntries,
                 image
             )
         } catch (e: IllegalStateException) {
-            // Even though we try to hide it's a splinter under the hood, we can't have it silently failing so better to throw a mishap.
-            // TODO: Look at changing this in the future.
             if (e.message == "too_many_splinters") {
                 val configured = ManifestationConfig.splinterMaxActivePerOwner()
                 val expected = if (configured < 0) {
@@ -64,7 +61,6 @@ object OpSaturnsGambit : Action {
             }
             throw e
         }
-        val playerEnv = env as? PlayerBasedCastEnv ?: throw MishapRequiresCasterWill()
         summonResult.record.ambitRadius = playerEnv.ambitRadius
             .coerceAtLeast(SplinterCastEnv.SPLINTER_AMBIT_RADIUS)
         summonResult.record.allowRenew = false
@@ -74,7 +70,7 @@ object OpSaturnsGambit : Action {
             throw MishapNotEnoughMedia(summonResult.mediaCost)
         }
 
-        SplinterRuntime.commitSummon(caster.server, summonResult)
+        SplinterRuntime.commitSummon(owner.server, summonResult)
 
         val image2 = image.withUsedOp().copy(stack = stack)
         val sideEffects = if (summonResult.mediaCost > 0L) {

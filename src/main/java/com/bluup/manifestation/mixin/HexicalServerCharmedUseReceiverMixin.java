@@ -16,9 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
-/**
- * Curio specific minix to allow sound override
- */
 @Mixin(value = ServerCharmedUseReceiver.class, remap = false)
 public abstract class HexicalServerCharmedUseReceiverMixin {
     @Redirect(

@@ -3,7 +3,7 @@ package com.bluup.manifestation.client.menu.ui;
 import com.bluup.manifestation.common.menu.MenuPayload;
 import net.minecraft.util.Mth;
 
-record MenuPalette(
+public record MenuPalette(
     int ink,
     int inkDeep,
     int surface,
@@ -19,7 +19,7 @@ record MenuPalette(
     int textBright
 ) {
 
-    static final MenuPalette RITUAL = new MenuPalette(
+    public static final MenuPalette RITUAL = new MenuPalette(
         0x171028, 0x0D0818,
         0x2A1D48, 0x3E2B6B,
         0x0C0817,
@@ -29,7 +29,7 @@ record MenuPalette(
         0xECE4FF, 0xA393C9, 0xFFFFFF
     );
 
-    static final MenuPalette SCHOLAR = new MenuPalette(
+    public static final MenuPalette SCHOLAR = new MenuPalette(
         0x0E1B28, 0x07111A,
         0x16334A, 0x1E4A66,
         0x07101A,
@@ -43,12 +43,12 @@ record MenuPalette(
         return theme == MenuPayload.Theme.SCHOLAR ? SCHOLAR : RITUAL;
     }
 
-    static int a(int rgb, float alpha) {
+    public static int a(int rgb, float alpha) {
         int alphaByte = Mth.clamp(Math.round(alpha * 255.0f), 0, 255);
         return (alphaByte << 24) | (rgb & 0xFFFFFF);
     }
 
-    static int mix(int from, int to, float t) {
+    public static int mix(int from, int to, float t) {
         t = Mth.clamp(t, 0.0f, 1.0f);
         int a = Math.round(Mth.lerp(t, (from >>> 24) & 0xFF, (to >>> 24) & 0xFF));
         int r = Math.round(Mth.lerp(t, (from >>> 16) & 0xFF, (to >>> 16) & 0xFF));

@@ -274,7 +274,6 @@ public final class SpellCircleVisuals {
         }
         normal = normal.normalize();
 
-        // Keep seed stable across frames so HexCasting render caches can be reused.
         double seed = (pattern.anglesSignature().hashCode() * 31.0) + (glyphIndex * 131.0);
 
         Matrix3f basis = new Matrix3f(

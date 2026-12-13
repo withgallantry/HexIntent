@@ -12,12 +12,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A menu button. Submit buttons (the original Intent Button, now named Intent
- * Submit Button) close the menu when clicked; keep-open buttons dispatch and
- * leave it up. The flag is stored as {@code keep_open} and is absent on
- * buttons serialized before it existed, which therefore stay submit buttons.
- */
 public final class UiButtonIota extends Iota {
     private final Iota label;
     private final List<Iota> actions;

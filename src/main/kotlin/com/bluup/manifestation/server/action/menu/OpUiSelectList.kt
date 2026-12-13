@@ -13,15 +13,6 @@ import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughArgs
 import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
 import com.bluup.manifestation.server.iota.UiSelectListIota
 
-/**
- * Constructor operator for typed selectable list entries.
- *
- * Stack shape on entry (top -> bottom):
- *   multi select? (optional boolean)
- *   label
- *   max rows
- *   [option, option, ...]
- */
 object OpUiSelectList : Action {
     override fun operate(
         env: CastingEnvironment,

@@ -6,6 +6,8 @@
     "manifestation:hex_box",
     "manifestation:mind_vault",
     "manifestation:equation_synth",
+    "manifestation:intent_projector",
+    "manifestation:circle_projector",
     "manifestation:permanent_threshold_frame",
     "manifestation:permanent_threshold_frame_top_right",
     "manifestation:permanent_threshold_frame_bottom_left",

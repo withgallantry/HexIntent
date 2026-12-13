@@ -9,26 +9,13 @@ import at.petrak.hexcasting.api.casting.eval.vm.SpellContinuation
 import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
 import com.bluup.manifestation.common.menu.MenuPayload
 import com.bluup.manifestation.server.ManifestationServer
+import com.bluup.manifestation.server.MenuReadingEnv
 import com.bluup.manifestation.server.MenuSessionRegistry
 import com.bluup.manifestation.server.mishap.MishapMenuOpenLoop
 import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
 import net.fabricmc.fabric.api.entity.FakePlayer
 import net.minecraft.server.level.ServerPlayer
 
-/**
- * Hex operator: pop (columns, title, buttons-list) from the stack and show
- * the caster a grid-layout menu.
- *
- * Stack shape on entry (top → bottom):
- *   columns (number iota — will be clamped to 1..10)
- *   title
- *   [ button, button, ... ]
- *
- * Otherwise identical to OpCreateListMenu. Using a separate operator rather
- * than a columns-aware single operator keeps each trigger pattern's stack
- * contract explicit — a player looking at a pattern name can see "oh, grid,
- * so I need columns" without surprise.
- */
 object OpCreateGridMenu : Action {
 
     override fun operate(
@@ -39,10 +26,6 @@ object OpCreateGridMenu : Action {
         val stack = image.stack.toMutableList()
         val columns = MenuReader.readColumnCount(stack)
         val menu = MenuReader.readMenu(stack)
-        val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresCasterWill()
-        if (caster is FakePlayer) {
-            throw MishapRequiresCasterWill()
-        }
         val payload = MenuPayload(
             menu.title,
             menu.entries,
@@ -52,8 +35,15 @@ object OpCreateGridMenu : Action {
             env.castingHand,
             MenuDispatchSourceResolver.fromEnvironment(env)
         )
-        if (MenuOpenLoopGuard.shouldMishap(caster, payload)) throw MishapMenuOpenLoop()
         val image2 = image.withUsedOp().copy(stack = stack)
+        if (env is MenuReadingEnv) {
+            return env.open(payload, image2)
+        }
+        val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresCasterWill()
+        if (caster is FakePlayer) {
+            throw MishapRequiresCasterWill()
+        }
+        if (MenuOpenLoopGuard.shouldMishap(caster, payload)) throw MishapMenuOpenLoop()
         val circleContext = if (env is CircleCastEnv) {
             val imp = env.impetus
             if (imp != null) {
@@ -64,7 +54,7 @@ object OpCreateGridMenu : Action {
         } else {
             null
         }
-        ManifestationServer.sendMenuTo(caster, payload, circleContext, image2)
+        ManifestationServer.sendMenuTo(caster, payload, circleContext, image2, env)
         return OperationResult(image2, listOf(), continuation, HexEvalSounds.NORMAL_EXECUTE)
     }
 }

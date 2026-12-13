@@ -1,12 +1,11 @@
 package com.bluup.manifestation.server.block
 
-// This got so much bigger than I'd planned, just because I wanted it to look nice and kept adding
-
 import at.petrak.hexcasting.api.pigment.FrozenPigment
 import com.bluup.manifestation.Manifestation
 import com.bluup.manifestation.server.KotlinNbtCompat
 import com.bluup.manifestation.server.PortalOwnershipStore
 import com.bluup.manifestation.server.action.OpOpenCorridorPortal
+import com.bluup.manifestation.server.sound.ManifestationSounds
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.particles.DustParticleOptions
@@ -27,8 +26,10 @@ import net.minecraft.sounds.SoundSource
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.item.DyeColor
+import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector3f
 import java.util.UUID
@@ -118,6 +119,7 @@ class CorridorPortalBlockEntity(
         collapseStartedAtGameTime = startTick
         setChanged()
         level.sendBlockUpdated(worldPosition, blockState, blockState, 3)
+        level.playSound(null, worldPosition, ManifestationSounds.PORTAL_COLLAPSE, SoundSource.BLOCKS, 1.0f, 1.0f)
     }
 
     fun beginReplacementCollapse(level: ServerLevel, request: OpOpenCorridorPortal.DeferredPortalOpenRequest? = null) {
@@ -263,7 +265,6 @@ class CorridorPortalBlockEntity(
         portalResolvedTintColor = resolvedTintRgb and 0xFFFFFF
         portalTintColorizer = colorizer
 
-        // Keep base portal and rim colors stable; renderer consumes the tint only for internal accents.
         setPortalColors(
             DEFAULT_PORTAL_BACKDROP_COLOR,
             DEFAULT_PORTAL_MID_COLOR,
@@ -279,6 +280,8 @@ class CorridorPortalBlockEntity(
             serverTickPermanent(level)
             return
         }
+
+        teleportEntitiesTouchingTear(level)
 
         if (!isSustainDriver(level)) {
             return
@@ -350,6 +353,43 @@ class CorridorPortalBlockEntity(
         }
     }
 
+    private fun teleportEntitiesTouchingTear(level: ServerLevel) {
+        if (targetPos == null || collapseStartedAtGameTime >= 0L) {
+            return
+        }
+
+        val scale = renderScale.coerceIn(0.1f, 3.0f)
+        val center = tearCenter(level, worldPosition, scale)
+        val halfW = TEAR_HALF_WIDTH * scale
+        val halfH = TEAR_HALF_HEIGHT * scale
+        val normal = normalFromYaw(renderYawDegrees)
+        val search = AABB(
+            center.x - halfW - 1.0, center.y - halfH, center.z - halfW - 1.0,
+            center.x + halfW + 1.0, center.y + halfH, center.z + halfW + 1.0
+        )
+
+        for (entity in level.getEntities(null as Entity?, search)) {
+            val box = entity.boundingBox
+            val reach = box.xsize * 0.5
+            val dx = box.center.x - center.x
+            val dz = box.center.z - center.z
+            if (kotlin.math.abs(dx * normal.x + dz * normal.z) > reach + TEAR_PLANE_SLACK) {
+                continue
+            }
+
+            val ny = (center.y.coerceIn(box.minY, box.maxY) - center.y) / halfH
+            if (kotlin.math.abs(ny) >= 1.0) {
+                continue
+            }
+            val halfWidthHere = halfW * kotlin.math.sqrt(1.0 - ny * ny)
+            if (kotlin.math.abs(dx * normal.z - dz * normal.x) > halfWidthHere + reach) {
+                continue
+            }
+
+            tryTeleport(level, entity)
+        }
+    }
+
     fun tryTeleport(level: ServerLevel, entity: Entity) {
         if (collapseStartedAtGameTime >= 0L) {
             return
@@ -396,14 +436,14 @@ class CorridorPortalBlockEntity(
         val targetNormal = normalFromYaw(targetPortal.renderYawDegrees)
         val targetCenter = Vec3.atCenterOf(target)
         val sourceApertureBaseY = if (permanentFrameMode) {
-            resolveLocalPermanentFrame(level)?.minY?.plus(1) ?: worldPosition.y
+            (resolveLocalPermanentFrame(level)?.minY?.plus(1) ?: worldPosition.y).toDouble()
         } else {
-            worldPosition.y
+            worldPosition.y - tearFloorDrop(level, worldPosition).toDouble()
         }
         val targetApertureBaseY = if (permanentFrameMode) {
-            targetPortal.resolveLocalPermanentFrame(targetLevel)?.minY?.plus(1) ?: target.y
+            (targetPortal.resolveLocalPermanentFrame(targetLevel)?.minY?.plus(1) ?: target.y).toDouble()
         } else {
-            target.y
+            target.y - tearFloorDrop(targetLevel, target).toDouble()
         }
         val maxRelativeY = if (permanentFrameMode) 2.95 else 1.75
         val relativeY = (entity.y - sourceApertureBaseY).coerceIn(0.05, maxRelativeY)
@@ -513,8 +553,8 @@ class CorridorPortalBlockEntity(
 
     private fun playTeleportSound(sourceLevel: ServerLevel, sourcePos: BlockPos, targetLevel: ServerLevel, targetPos: BlockPos) {
         val pitch = 0.93f + (sourceLevel.random.nextFloat() * 0.1f)
-        sourceLevel.playSound(null, sourcePos, SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.BLOCKS, 0.45f, pitch)
-        targetLevel.playSound(null, targetPos, SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.BLOCKS, 0.5f, pitch + 0.06f)
+        sourceLevel.playSound(null, sourcePos, ManifestationSounds.PORTAL_TELEPORT, SoundSource.BLOCKS, 0.9f, pitch)
+        targetLevel.playSound(null, targetPos, ManifestationSounds.PORTAL_TELEPORT, SoundSource.BLOCKS, 1.0f, pitch + 0.06f)
     }
 
     override fun load(tag: CompoundTag) {
@@ -812,8 +852,6 @@ class CorridorPortalBlockEntity(
         private const val TELEPORT_COOLDOWN_TICKS = 20L
         private const val EXIT_OFFSET = 0.80
         private const val TICKS_PER_DRAIN_STEP = 20L
-        // Budgets are stored in raw media, but configured as dust-equivalent input.
-        // 2 dust/sec = 20,000 media/sec at one drain step per second.
         private const val MEDIA_DRAIN_PER_STEP = 20_000L
         private const val REPLACEMENT_OPEN_DELAY_TICKS = 1L
         private const val REPLACEMENT_OPEN_GRACE_TICKS = 5L
@@ -822,6 +860,28 @@ class CorridorPortalBlockEntity(
         private const val CLOSE_ANIM_TICKS = 18L
         private const val FLOW_PARTICLE_INTERVAL_TICKS = 5L
         private const val FLOW_PARTICLES_PER_BURST = 1
+
+        private const val TEAR_HALF_WIDTH = 1.0
+        private const val TEAR_HALF_HEIGHT = 1.5
+        private const val TEAR_PLANE_SLACK = 0.1
+
+        private fun tearCenter(level: BlockGetter, pos: BlockPos, scale: Float): Vec3 =
+            Vec3.atCenterOf(pos).add(0.0, TEAR_HALF_HEIGHT * scale - 0.5 - tearFloorDrop(level, pos), 0.0)
+
+        @JvmStatic
+        fun tearFloorDrop(level: BlockGetter, pos: BlockPos): Float {
+            val below = pos.below()
+            val state = level.getBlockState(below)
+            if (state.isAir) {
+                return 0.0f
+            }
+            val shape = state.getCollisionShape(level, below)
+            if (shape.isEmpty) {
+                return 0.0f
+            }
+            val top = shape.max(Direction.Axis.Y)
+            return if (top > 0.0 && top < 1.0) (1.0 - top).toFloat() else 0.0f
+        }
 
         private fun normalFromYaw(yawDegrees: Float): Vec3 {
             val radians = Math.toRadians(yawDegrees.toDouble())
@@ -884,8 +944,6 @@ class CorridorPortalBlockEntity(
         val targetDim = targetDimensionId ?: return false
         val target = targetPos ?: return false
 
-        // If counterpart is currently unloaded, let the loaded side drive sustain/collapse
-        // so portals cannot pause forever just because the "driver" is unloaded.
         val targetKeyResource = ResourceLocation.tryParse(targetDim)
         if (targetKeyResource != null) {
             val targetKey = ResourceKey.create(Registries.DIMENSION, targetKeyResource)
@@ -1023,13 +1081,12 @@ class CorridorPortalBlockEntity(
         val center = portal?.collapseEffectCenter(level) ?: Vec3.atCenterOf(pos)
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, center.x, center.y, center.z, 28, 0.32, 0.36, 0.32, 0.04)
         level.sendParticles(ParticleTypes.DRAGON_BREATH, center.x, center.y, center.z, 18, 0.24, 0.26, 0.24, 0.01)
-        level.playSound(null, pos, SoundEvents.ENDER_EYE_DEATH, SoundSource.BLOCKS, 0.9f, 0.72f)
-        level.playSound(null, pos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 0.45f, 0.75f)
+        level.playSound(null, pos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 0.45f, 0.6f)
     }
 
     private fun collapseEffectCenter(level: ServerLevel): Vec3 {
         if (!permanentFrameMode) {
-            return Vec3.atCenterOf(worldPosition)
+            return tearCenter(level, worldPosition, renderScale.coerceIn(0.1f, 3.0f))
         }
 
         val frame = resolveLocalPermanentFrame(level) ?: return Vec3.atCenterOf(worldPosition)
@@ -1068,12 +1125,12 @@ class CorridorPortalBlockEntity(
     }
 
     private fun spawnInflowParticles(level: ServerLevel, pos: BlockPos, yawDegrees: Float, scale: Float, tintRgb: Int) {
-        val center = Vec3.atCenterOf(pos)
+        val center = tearCenter(level, pos, scale)
         val yawRad = Math.toRadians(yawDegrees.toDouble())
         val normal = Vec3(-kotlin.math.sin(yawRad), 0.0, kotlin.math.cos(yawRad))
         val tangent = Vec3(kotlin.math.cos(yawRad), 0.0, kotlin.math.sin(yawRad))
-        val maxSide = 0.62 * scale
-        val maxHeight = 0.78 * scale
+        val maxSide = TEAR_HALF_WIDTH * 1.2 * scale
+        val maxHeight = TEAR_HALF_HEIGHT * scale
         val random = level.random
         val particleRgb = mixRgb(tintRgb, 0xFFFFFF, 0.18f)
         val particleColour = Vector3f(
