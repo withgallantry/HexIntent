@@ -12,7 +12,9 @@
     "OpBrainsweepMixin"
   ],
   "client": [
+    "BlendModeAccessor",
     "GuiSpellcastingOpenWithoutStaffMixin",
+    "IrisFinalPassMixin",
     "ItemInHandRendererStaffRechargeMixin"
   ],
   "injectors": {

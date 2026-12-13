@@ -1,0 +1,26 @@
+{
+  "portal.open": {
+    "subtitle": "manifestation.subtitles.portal.open",
+    "sounds": [
+      { "name": "manifestation:portal/open", "volume": 1.0 }
+    ]
+  },
+  "portal.ambient": {
+    "subtitle": "manifestation.subtitles.portal.ambient",
+    "sounds": [
+      { "name": "manifestation:portal/ambient", "volume": 0.55, "attenuation_distance": 12 }
+    ]
+  },
+  "portal.teleport": {
+    "subtitle": "manifestation.subtitles.portal.teleport",
+    "sounds": [
+      { "name": "manifestation:portal/teleport", "volume": 0.8 }
+    ]
+  },
+  "portal.collapse": {
+    "subtitle": "manifestation.subtitles.portal.collapse",
+    "sounds": [
+      { "name": "manifestation:portal/collapse", "volume": 1.0 }
+    ]
+  }
+}

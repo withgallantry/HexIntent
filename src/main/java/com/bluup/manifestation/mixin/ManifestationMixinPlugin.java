@@ -43,6 +43,9 @@ public final class ManifestationMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".IrisFinalPassMixin")) {
+            return FabricLoader.getInstance().isModLoaded("iris");
+        }
         if (!HEXICAL_COMPASS_CURIO_MIXIN.equals(mixinClassName)
             && !HEXICAL_CURIO_CAST_SOUND_MIXIN.equals(mixinClassName)
             && !HEXICAL_MOUSE_CAST_SOUND_MIXIN.equals(mixinClassName)

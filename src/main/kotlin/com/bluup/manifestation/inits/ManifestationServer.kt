@@ -57,6 +57,7 @@ import com.bluup.manifestation.server.action.OpUiSlider
 import com.bluup.manifestation.server.action.MenuOpenLoopGuard
 import com.bluup.manifestation.server.block.EquationSynthBlockEntity
 import com.bluup.manifestation.server.block.ManifestationBlocks
+import com.bluup.manifestation.server.sound.ManifestationSounds
 import com.bluup.manifestation.server.item.ManifestationItems
 import com.bluup.manifestation.server.item.ManifestationMenus
 import com.bluup.manifestation.server.iota.EquationParticleIota
@@ -97,6 +98,7 @@ object ManifestationServer : ModInitializer {
         ManifestationConfig.load()
         ManifestationItems.register()
         ManifestationBlocks.register()
+        ManifestationSounds.register()
         ManifestationRecipes.register()
         ManifestationMenus.register()
 

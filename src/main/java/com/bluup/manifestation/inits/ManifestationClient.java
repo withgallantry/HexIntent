@@ -5,6 +5,7 @@ import com.bluup.manifestation.client.menu.ui.MenuScreen;
 import com.bluup.manifestation.client.menu.ui.MenuShaders;
 import com.bluup.manifestation.client.hud.StaffBatteryHudOverlay;
 import com.bluup.manifestation.client.render.CorridorPortalBlockEntityRenderer;
+import com.bluup.manifestation.client.render.CorridorPortalShader;
 import com.bluup.manifestation.client.render.EquationSynthBlockEntityRenderer;
 import com.bluup.manifestation.client.equation_synth.EquationShaderLibrary;
 import com.bluup.manifestation.client.equation_synth.EquationSynthScreen;
@@ -79,6 +80,7 @@ public final class ManifestationClient implements ClientModInitializer {
         StaffBatteryHudOverlay.register();
         MenuShaders.register();
         EquationShaderLibrary.register();
+        CorridorPortalShader.register();
 
         ItemTooltipCallback.EVENT.register((stack, context, lines) -> {
             if (stack.isEmpty() || stack.is(ManifestationItems.MEMORY_CRYSTAL)) {
