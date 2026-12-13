@@ -77,7 +77,7 @@
       <ul class="nav navbar-nav navbar-right">
             <li>
     <a
-      href="https://github.com/withgallantry/HexIntent/tree/f736489dbb28bdcfb8e21e8017e2f1d852c93cb1"
+      href="https://github.com/withgallantry/HexIntent/tree/ce8346063949b86a13a7f6960980f6cb39a7c3d8"
         target="_blank"
       class="navbar-link"
       role="button"
@@ -181,7 +181,7 @@
           <li><a href="#manifestation/memory_crystal" class="toc-elem "><img
       title="Memory Crystal"
       alt="Memory Crystal"
-      src="https://raw.githubusercontent.com/withgallantry/HexIntent/f736489dbb28bdcfb8e21e8017e2f1d852c93cb1/src/main/resources/assets/manifestation/textures/item/memory_crystal.png"
+      src="https://raw.githubusercontent.com/withgallantry/HexIntent/ce8346063949b86a13a7f6960980f6cb39a7c3d8/src/main/resources/assets/manifestation/textures/item/memory_crystal.png"
       loading="lazy"
       class="item-texture  texture pixelated"
     > Memory Crystal</a></li>
@@ -213,7 +213,7 @@
           <li><a href="#manifestation/manifest_relay" class="toc-elem "><img
       title="Intent Relay"
       alt="Intent Relay"
-      src="https://raw.githubusercontent.com/withgallantry/HexIntent/f736489dbb28bdcfb8e21e8017e2f1d852c93cb1/src/main/resources/assets/manifestation/textures/block/intent_circle/intent_circle.png"
+      src="https://raw.githubusercontent.com/withgallantry/HexIntent/ce8346063949b86a13a7f6960980f6cb39a7c3d8/src/main/resources/assets/manifestation/textures/block/intent_circle/intent_circle.png"
       loading="lazy"
       class="item-texture  texture pixelated"
     > Manifest Relay</a></li>
@@ -467,7 +467,7 @@
     <img
       title="Memory Crystal"
       alt="Memory Crystal"
-      src="https://raw.githubusercontent.com/withgallantry/HexIntent/f736489dbb28bdcfb8e21e8017e2f1d852c93cb1/src/main/resources/assets/manifestation/textures/item/memory_crystal.png"
+      src="https://raw.githubusercontent.com/withgallantry/HexIntent/ce8346063949b86a13a7f6960980f6cb39a7c3d8/src/main/resources/assets/manifestation/textures/item/memory_crystal.png"
       loading="lazy"
       class="item-texture  texture pixelated"
     >Memory Crystal<a
@@ -488,7 +488,7 @@
     <img
       title="Memory Crystal"
       alt="Memory Crystal"
-      src="https://raw.githubusercontent.com/withgallantry/HexIntent/f736489dbb28bdcfb8e21e8017e2f1d852c93cb1/src/main/resources/assets/manifestation/textures/item/memory_crystal.png"
+      src="https://raw.githubusercontent.com/withgallantry/HexIntent/ce8346063949b86a13a7f6960980f6cb39a7c3d8/src/main/resources/assets/manifestation/textures/item/memory_crystal.png"
       loading="lazy"
       class="item-texture  texture pixelated"
     >
@@ -563,7 +563,7 @@
     <img
       title="Memory Crystal"
       alt="Memory Crystal"
-      src="https://raw.githubusercontent.com/withgallantry/HexIntent/f736489dbb28bdcfb8e21e8017e2f1d852c93cb1/src/main/resources/assets/manifestation/textures/item/memory_crystal.png"
+      src="https://raw.githubusercontent.com/withgallantry/HexIntent/ce8346063949b86a13a7f6960980f6cb39a7c3d8/src/main/resources/assets/manifestation/textures/item/memory_crystal.png"
       loading="lazy"
       class="item-texture  texture pixelated"
     >
@@ -951,7 +951,7 @@
   </div>
 <br />
   <div id="manifestation/menus@manifestation:intent_button" class="">
-<h4 class="pattern-title">Intent Button (list, text → intent)<a
+<h4 class="pattern-title">Intent Submit Button (list, text → intent)<a
     href="#manifestation/menus@manifestation:intent_button"
     class="permalink small"
     title="Permalink"
@@ -1003,7 +1003,63 @@
         data-per-world="False"
       >Your browser does not support visualizing patterns. Pattern code: awwaqwedwwdaa</canvas>
   </details>
-      <p>Creates a button from a list of patterns and a label. When clicked, the button casts the patterns. The patterns are cast in their own environment so they can&#39;t use special patterns specific to spell circles or charms. They inherit the stack of environment they are cast from.</p>
+      <p>Creates a submit button from a list of patterns and a label. When clicked, the button casts the patterns and closes the menu. The patterns are cast in their own environment so they can&#39;t use special patterns specific to spell circles or charms. They inherit the stack of environment they are cast from.</p>
+  </div>
+<br />
+  <div id="manifestation/menus@manifestation:intent_keep_open_button" class="">
+<h4 class="pattern-title">Intent Button (list, text → intent)<a
+    href="#manifestation/menus@manifestation:intent_keep_open_button"
+    class="permalink small"
+    title="Permalink"
+  ><i class="bi bi-link-45deg"></i></a></h4>
+  <details class="details-collapsible">
+    <summary class="collapse-details collapse-spell"></summary>
+    <div class="dropdown spell-settings-dropdown">
+      <span
+        href=""
+        class="dropdown-toggle spell-settings-toggle"
+        data-toggle="dropdown"
+        role="button"
+        aria-haspopup="true"
+        aria-expanded="false"
+      >
+        <i class="bi bi-gear-fill"></i>
+      </span>
+      <ul class="dropdown-menu">
+        <li class="dropdown-submenu">
+          <a
+            href=""
+            class="dropdown-toggle"
+            data-toggle="dropdown"
+            role="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+          >Renders</a>
+          <ul class="dropdown-menu dropdown-menu-left render-dropdowns"></ul>
+        </li>
+        <li class="dropdown-submenu">
+          <a
+            href=""
+            class="dropdown-toggle"
+            data-toggle="dropdown"
+            role="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+          >Palettes</a>
+          <ul class="dropdown-menu dropdown-menu-left palette-dropdowns"></ul>
+        </li>
+      </ul>
+    </div>
+      <canvas
+        class="spell-viz"
+        width="216"
+        height="216"
+        data-string="awwaqwedwwdaaw"
+        data-start="north_east"
+        data-per-world="False"
+      >Your browser does not support visualizing patterns. Pattern code: awwaqwedwwdaaw</canvas>
+  </details>
+      <p>Works exactly like an Intent Submit Button, but the menu stays open after the click.</p><p>Pair it with Set Intent State to change the menu in place, like counters, toggles or a status line.</p>
   </div>
 <br />
   <div id="manifestation/menus@manifestation:intent_input" class="">
@@ -1398,6 +1454,180 @@
       <p>Creates a dropdown from a list of options and a label. The selected option is pushed to the stack of an executed action.</p>
   </div>
 <br />
+    <p>Every intent in a menu has an ID and a state. The state is the value I&#39;ve entered, or the label for buttons and sections, and it&#39;s kept for the whole menu rather than just the page on screen.</p><p>By default an intent&#39;s ID is its position in the intent list, starting at 0.</p>
+<br />
+    <p>Read Intent State and Set Intent State act on my open menu, so they belong in button patterns.</p><p>A button whose own patterns include Read Intent State no longer has the on-screen values pushed onto its stack; it reads exactly what it needs instead.</p>
+<br />
+  <div id="manifestation/menus@manifestation:assign_intent_id" class="">
+<h4 class="pattern-title">Assign Intent ID (intent, num | str → intent)<a
+    href="#manifestation/menus@manifestation:assign_intent_id"
+    class="permalink small"
+    title="Permalink"
+  ><i class="bi bi-link-45deg"></i></a></h4>
+  <details class="details-collapsible">
+    <summary class="collapse-details collapse-spell"></summary>
+    <div class="dropdown spell-settings-dropdown">
+      <span
+        href=""
+        class="dropdown-toggle spell-settings-toggle"
+        data-toggle="dropdown"
+        role="button"
+        aria-haspopup="true"
+        aria-expanded="false"
+      >
+        <i class="bi bi-gear-fill"></i>
+      </span>
+      <ul class="dropdown-menu">
+        <li class="dropdown-submenu">
+          <a
+            href=""
+            class="dropdown-toggle"
+            data-toggle="dropdown"
+            role="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+          >Renders</a>
+          <ul class="dropdown-menu dropdown-menu-left render-dropdowns"></ul>
+        </li>
+        <li class="dropdown-submenu">
+          <a
+            href=""
+            class="dropdown-toggle"
+            data-toggle="dropdown"
+            role="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+          >Palettes</a>
+          <ul class="dropdown-menu dropdown-menu-left palette-dropdowns"></ul>
+        </li>
+      </ul>
+    </div>
+      <canvas
+        class="spell-viz"
+        width="216"
+        height="216"
+        data-string="awwaqwedwwdaq"
+        data-start="north_east"
+        data-per-world="False"
+      >Your browser does not support visualizing patterns. Pattern code: awwaqwedwwdaq</canvas>
+  </details>
+      <p>Gives an intent a custom ID, a number or a string, replacing its default positional ID.</p><p>Two intents in one menu can&#39;t share a custom ID.</p>
+  </div>
+<br />
+  <div id="manifestation/menus@manifestation:read_intent_state" class="">
+<h4 class="pattern-title">Read Intent State (num | str → any)<a
+    href="#manifestation/menus@manifestation:read_intent_state"
+    class="permalink small"
+    title="Permalink"
+  ><i class="bi bi-link-45deg"></i></a></h4>
+  <details class="details-collapsible">
+    <summary class="collapse-details collapse-spell"></summary>
+    <div class="dropdown spell-settings-dropdown">
+      <span
+        href=""
+        class="dropdown-toggle spell-settings-toggle"
+        data-toggle="dropdown"
+        role="button"
+        aria-haspopup="true"
+        aria-expanded="false"
+      >
+        <i class="bi bi-gear-fill"></i>
+      </span>
+      <ul class="dropdown-menu">
+        <li class="dropdown-submenu">
+          <a
+            href=""
+            class="dropdown-toggle"
+            data-toggle="dropdown"
+            role="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+          >Renders</a>
+          <ul class="dropdown-menu dropdown-menu-left render-dropdowns"></ul>
+        </li>
+        <li class="dropdown-submenu">
+          <a
+            href=""
+            class="dropdown-toggle"
+            data-toggle="dropdown"
+            role="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+          >Palettes</a>
+          <ul class="dropdown-menu dropdown-menu-left palette-dropdowns"></ul>
+        </li>
+      </ul>
+    </div>
+      <canvas
+        class="spell-viz"
+        width="216"
+        height="216"
+        data-string="awwaeawwawadaqada"
+        data-start="north_east"
+        data-per-world="False"
+      >Your browser does not support visualizing patterns. Pattern code: awwaeawwawadaqada</canvas>
+  </details>
+      <p>Takes an intent ID and returns that intent&#39;s current value from any page: the same value a button would have had pushed for it (checkboxes give 1 or 0). Buttons and sections return their label. An unknown ID returns null.</p>
+  </div>
+<br />
+  <div id="manifestation/menus@manifestation:set_intent_state" class="">
+<h4 class="pattern-title">Set Intent State (num | str, any →)<a
+    href="#manifestation/menus@manifestation:set_intent_state"
+    class="permalink small"
+    title="Permalink"
+  ><i class="bi bi-link-45deg"></i></a></h4>
+  <details class="details-collapsible">
+    <summary class="collapse-details collapse-spell"></summary>
+    <div class="dropdown spell-settings-dropdown">
+      <span
+        href=""
+        class="dropdown-toggle spell-settings-toggle"
+        data-toggle="dropdown"
+        role="button"
+        aria-haspopup="true"
+        aria-expanded="false"
+      >
+        <i class="bi bi-gear-fill"></i>
+      </span>
+      <ul class="dropdown-menu">
+        <li class="dropdown-submenu">
+          <a
+            href=""
+            class="dropdown-toggle"
+            data-toggle="dropdown"
+            role="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+          >Renders</a>
+          <ul class="dropdown-menu dropdown-menu-left render-dropdowns"></ul>
+        </li>
+        <li class="dropdown-submenu">
+          <a
+            href=""
+            class="dropdown-toggle"
+            data-toggle="dropdown"
+            role="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+          >Palettes</a>
+          <ul class="dropdown-menu dropdown-menu-left palette-dropdowns"></ul>
+        </li>
+      </ul>
+    </div>
+      <canvas
+        class="spell-viz"
+        width="216"
+        height="216"
+        data-string="awwaeawwadedd"
+        data-start="north_east"
+        data-per-world="False"
+      >Your browser does not support visualizing patterns. Pattern code: awwaeawwadedd</canvas>
+  </details>
+      <p>Takes an intent ID, then a value, and sets that intent&#39;s state; the open menu updates to match.</p>
+  </div>
+<br />
+    <p>Text inputs take anything, numeric inputs and sliders take a number (sliders clamp to their range), checkboxes take a boolean or number, dropdowns take an option&#39;s index or text, and select lists take a list of their options. Null clears text and numeric inputs and select lists.</p><p>Buttons and sections show the value as their new label.</p>
+<br />
 </div>
 <div id="manifestation/manifest_portals" class="entry">
     <h3 class="entry-title page-header">
@@ -1592,7 +1822,7 @@
     <img
       title="Intent Relay"
       alt="Intent Relay"
-      src="https://raw.githubusercontent.com/withgallantry/HexIntent/f736489dbb28bdcfb8e21e8017e2f1d852c93cb1/src/main/resources/assets/manifestation/textures/block/intent_circle/intent_circle.png"
+      src="https://raw.githubusercontent.com/withgallantry/HexIntent/ce8346063949b86a13a7f6960980f6cb39a7c3d8/src/main/resources/assets/manifestation/textures/block/intent_circle/intent_circle.png"
       loading="lazy"
       class="item-texture  texture pixelated"
     >Manifest Relay<a
