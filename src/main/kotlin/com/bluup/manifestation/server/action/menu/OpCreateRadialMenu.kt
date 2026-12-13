@@ -51,7 +51,7 @@ object OpCreateRadialMenu : Action {
         } else {
             null
         }
-        ManifestationServer.sendMenuTo(caster, payload, circleContext, image2)
+        ManifestationServer.sendMenuTo(caster, payload, circleContext, image2, env)
         return OperationResult(image2, listOf(), continuation, HexEvalSounds.NORMAL_EXECUTE)
     }
 }

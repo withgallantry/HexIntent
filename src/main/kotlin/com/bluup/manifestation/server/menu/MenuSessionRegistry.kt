@@ -1,6 +1,7 @@
 package com.bluup.manifestation.server
 import net.minecraft.nbt.CompoundTag
 import at.petrak.hexcasting.api.casting.circles.BlockEntityAbstractImpetus
+import at.petrak.hexcasting.api.casting.eval.CastingEnvironment
 import com.bluup.manifestation.Manifestation
 import com.bluup.manifestation.common.ManifestationNetworking
 import com.bluup.manifestation.common.menu.MenuEntry
@@ -15,6 +16,7 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
+import net.minecraft.world.item.ItemStack
 import java.util.UUID
 
 class MenuSession internal constructor(
@@ -24,6 +26,8 @@ class MenuSession internal constructor(
     var expiresAtMs: Long,
     val circleContext: MenuSessionRegistry.CircleContext?,
     val image: CompoundTag,
+    val env: CastingEnvironment,
+    val heldStack: ItemStack,
     private val menuEntries: List<MenuEntry>
 ) {
     private val idToIndex: Map<MenuStateId, Int> = buildMap {
@@ -103,7 +107,8 @@ object MenuSessionRegistry {
         player: ServerPlayer,
         payload: MenuPayload,
         circleContext: CircleContext?,
-        image: CompoundTag
+        image: CompoundTag,
+        env: CastingEnvironment
     ): MenuPayload {
         val now = System.currentTimeMillis()
         pruneExpired(now)
@@ -116,6 +121,8 @@ object MenuSessionRegistry {
             expiresAtMs = now + SESSION_TTL_MS,
             circleContext = circleContext,
             image = image.copy(),
+            env = env,
+            heldStack = player.getItemInHand(payload.hand()),
             menuEntries = payload.entries()
         )
         byPlayer[player.uuid] = session

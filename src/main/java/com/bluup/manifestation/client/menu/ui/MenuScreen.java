@@ -1511,7 +1511,7 @@ public final class MenuScreen extends Screen {
         if (text == null || text.isEmpty()) {
             return true;
         }
-        return text.matches("[-+]?((\\d+\\.?\\d*)|(\\.\\d*))([eE][-+]?\\d*)?");
+        return text.matches("[-+]?(((\\d+\\.?\\d*)|(\\.\\d*))([eE][-+]?\\d*)?)?");
     }
 
     private static Double parseStrictDouble(String text) {

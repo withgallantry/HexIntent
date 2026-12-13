@@ -5,6 +5,7 @@ import at.petrak.hexcasting.api.HexAPI
 import at.petrak.hexcasting.api.casting.castables.Action
 import at.petrak.hexcasting.api.casting.iota.Iota
 import at.petrak.hexcasting.api.casting.iota.IotaType
+import at.petrak.hexcasting.api.casting.eval.CastingEnvironment
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage
 import at.petrak.hexcasting.api.casting.math.HexDir
 import at.petrak.hexcasting.api.casting.math.HexPattern
@@ -486,7 +487,8 @@ object ManifestationServer : ModInitializer {
         player: ServerPlayer,
         payload: MenuPayload,
         circleContext: MenuSessionRegistry.CircleContext?,
-        sessionImage: CastingImage
+        sessionImage: CastingImage,
+        env: CastingEnvironment
     ) {
         val buf = PacketByteBufs.create()
 
@@ -494,7 +496,8 @@ object ManifestationServer : ModInitializer {
             player,
             payload,
             circleContext,
-            sessionImage.serializeToNbt()
+            sessionImage.serializeToNbt(),
+            env
         )
         payloadWithSession.write(buf)
         ServerPlayNetworking.send(player, ManifestationNetworking.SHOW_MENU_S2C, buf)

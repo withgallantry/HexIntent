@@ -1,5 +1,8 @@
 package com.bluup.manifestation.server
 
+import at.petrak.hexcasting.api.casting.eval.CastingEnvironment
+import at.petrak.hexcasting.api.casting.eval.env.CircleCastEnv
+import at.petrak.hexcasting.api.casting.eval.env.PackagedItemCastEnv
 import at.petrak.hexcasting.api.casting.eval.vm.CastingVM
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage
 import at.petrak.hexcasting.api.casting.iota.DoubleIota
@@ -12,6 +15,7 @@ import at.petrak.hexcasting.xplat.IXplatAbstractions
 import com.bluup.manifestation.Manifestation
 import com.bluup.manifestation.common.menu.MenuPayload
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionHand
@@ -103,11 +107,11 @@ object MenuActionDispatcher {
                 }
 
                 MenuPayload.DispatchSource.CIRCLE -> {
-                    dispatchCircle(player, hand, circleContext, sessionImage, inputIotas, iotas, world)
+                    dispatchCircle(player, session, circleContext, sessionImage, inputIotas, iotas, world)
                 }
 
                 MenuPayload.DispatchSource.PACKAGED_ITEM -> {
-                    dispatchWithMenuEnv(player, hand, sessionImage, inputIotas, iotas, world)
+                    dispatchOther(player, hand, session, sessionImage, inputIotas, iotas, world)
                 }
             }
         }
@@ -115,7 +119,7 @@ object MenuActionDispatcher {
 
     private fun dispatchCircle(
         player: ServerPlayer,
-        hand: InteractionHand,
+        session: MenuSession,
         circleContext: MenuSessionRegistry.CircleContext?,
         capturedImage: CastingImage,
         inputIotas: List<Iota>,
@@ -141,27 +145,71 @@ object MenuActionDispatcher {
             return
         }
 
-        val env = CircleMenuCastEnv(player, hand, circleContext.impetusPos)
-        val image = buildStartingImage(capturedImage, inputIotas)
-        val vm = CastingVM(image, env)
-        val clientInfo = vm.queueExecuteAndWrapIotas(iotas, world)
-        Manifestation.LOGGER.info(
-            "MenuActionDispatcher: {} dispatch complete, stack empty = {}, resolution = {}",
-            env.javaClass.simpleName,
-            clientInfo.isStackClear,
-            clientInfo.resolutionType
-        )
+        val env = session.env as? CircleCastEnv
+        val rejection = when {
+            env == null -> "not a circle environment"
+            else -> reuseRejection(env, player, session, world)
+        }
+        if (env == null || rejection != null) {
+            Manifestation.LOGGER.warn(
+                "MenuActionDispatcher: rejecting circle dispatch for {} ({})",
+                player.name.string,
+                rejection
+            )
+            player.displayClientMessage(Component.translatable("message.manifestation.circle_disrupted"), true)
+            return
+        }
+
+        runIn(env, capturedImage, inputIotas, iotas, world)
     }
 
-    private fun dispatchWithMenuEnv(
+    private fun dispatchOther(
         player: ServerPlayer,
         hand: InteractionHand,
+        session: MenuSession,
         capturedImage: CastingImage,
         inputIotas: List<Iota>,
         iotas: List<Iota>,
         world: ServerLevel
     ) {
-        val env = MenuCastEnv(player, hand)
+        val rejection = reuseRejection(session.env, player, session, world)
+        val env = if (rejection == null) {
+            session.env
+        } else {
+            Manifestation.LOGGER.info(
+                "MenuActionDispatcher: not reusing {} for {} ({}), falling back to MenuCastEnv",
+                session.env.javaClass.simpleName,
+                player.name.string,
+                rejection
+            )
+            MenuCastEnv(player, hand)
+        }
+
+        runIn(env, capturedImage, inputIotas, iotas, world)
+    }
+
+    private fun reuseRejection(
+        env: CastingEnvironment,
+        player: ServerPlayer,
+        session: MenuSession,
+        world: ServerLevel
+    ): String? {
+        return when {
+            env.world !== world -> "dimension changed"
+            env.castingEntity !== player -> "caster changed"
+            env is PackagedItemCastEnv && player.getItemInHand(session.hand) !== session.heldStack ->
+                "held item changed"
+            else -> null
+        }
+    }
+
+    private fun runIn(
+        env: CastingEnvironment,
+        capturedImage: CastingImage,
+        inputIotas: List<Iota>,
+        iotas: List<Iota>,
+        world: ServerLevel
+    ) {
         val image = buildStartingImage(capturedImage, inputIotas)
         val vm = CastingVM(image, env)
         val clientInfo = vm.queueExecuteAndWrapIotas(iotas, world)
