@@ -1,0 +1,25 @@
+{
+  "name": "hexcasting.entry.manifestation_intent_projector",
+  "category": "hexcasting:items",
+  "icon": "manifestation:intent_projector",
+  "sortnum": 913,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:crafting",
+      "recipe": "manifestation:intent_projector",
+      "text": "I've found a way to manifest menus outside of my own mind using an Intent Projector. Menus can now appear in the air above the projector.",
+      "title": "Intent Projector"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "hexcasting.page.manifestation.intent_projector.shared",
+      "title": "Setup"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "hexcasting.page.manifestation.intent_projector.typing",
+      "title": "Interacting"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 package com.bluup.manifestation.common.menu;
 
+import net.minecraft.network.FriendlyByteBuf;
+
 import java.util.Objects;
 
 public final class MenuStateId {
@@ -38,6 +40,20 @@ public final class MenuStateId {
 
     public Kind kind() {
         return kind;
+    }
+
+    public void write(FriendlyByteBuf buf) {
+        buf.writeEnum(kind);
+        if (kind == Kind.NUMBER) {
+            buf.writeDouble(number);
+        } else {
+            buf.writeUtf(string);
+        }
+    }
+
+    public static MenuStateId read(FriendlyByteBuf buf) {
+        Kind kind = buf.readEnum(Kind.class);
+        return kind == Kind.NUMBER ? ofNumber(buf.readDouble()) : ofString(buf.readUtf());
     }
 
     @Override

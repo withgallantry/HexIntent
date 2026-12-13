@@ -74,6 +74,24 @@ public final class ManifestationBlocks {
             .requiresCorrectToolForDrops()
     );
 
+    public static final IntentProjectorBlock INTENT_PROJECTOR_BLOCK = new IntentProjectorBlock(
+        FabricBlockSettings.copyOf(Blocks.DEEPSLATE_TILES)
+            .strength(2.0f, 6.0f)
+            .noOcclusion()
+            .requiresCorrectToolForDrops()
+            .sound(SoundType.AMETHYST)
+            .lightLevel(state -> state.getValue(IntentProjectorBlock.LIT) ? 7 : 2)
+    );
+
+    public static final CircleProjectorBlock CIRCLE_PROJECTOR_BLOCK = new CircleProjectorBlock(
+        FabricBlockSettings.copyOf(Blocks.DEEPSLATE_TILES)
+            .strength(2.0f, 6.0f)
+            .noOcclusion()
+            .requiresCorrectToolForDrops()
+            .sound(SoundType.AMETHYST)
+            .lightLevel(state -> state.getValue(CircleProjectorBlock.ENERGIZED) ? 7 : 2)
+    );
+
     public static final Block PERMANENT_THRESHOLD_FRAME_BLOCK = new PermanentThresholdFrameBlock(
         FabricBlockSettings.copyOf(Blocks.COBBLED_DEEPSLATE)
             .strength(3.0f, 6.0f)
@@ -150,12 +168,24 @@ public final class ManifestationBlocks {
         new Item.Properties()
     );
 
+    public static final Item INTENT_PROJECTOR_ITEM = new IntentProjectorItem(
+        INTENT_PROJECTOR_BLOCK,
+        new Item.Properties()
+    );
+
+    public static final Item CIRCLE_PROJECTOR_ITEM = new BlockItem(
+        CIRCLE_PROJECTOR_BLOCK,
+        new Item.Properties()
+    );
+
     public static BlockEntityType<IntentRelayBlockEntity> INTENT_RELAY_BLOCK_ENTITY;
     public static BlockEntityType<CorridorPortalBlockEntity> CORRIDOR_PORTAL_BLOCK_ENTITY;
     public static BlockEntityType<SplinterCasterBlockEntity> SPLINTER_CASTER_BLOCK_ENTITY;
     public static BlockEntityType<HexReliquaryBlockEntity> HEX_RELIQUARY_BLOCK_ENTITY;
     public static BlockEntityType<MindVaultBlockEntity> MIND_VAULT_BLOCK_ENTITY;
     public static BlockEntityType<EquationSynthBlockEntity> EQUATION_SYNTH_BLOCK_ENTITY;
+    public static BlockEntityType<IntentProjectorBlockEntity> INTENT_PROJECTOR_BLOCK_ENTITY;
+    public static BlockEntityType<CircleProjectorBlockEntity> CIRCLE_PROJECTOR_BLOCK_ENTITY;
     public static void register() {
         Registry.register(BuiltInRegistries.BLOCK, Manifestation.id("corridor_portal"), CORRIDOR_PORTAL_BLOCK);
         Registry.register(BuiltInRegistries.BLOCK, Manifestation.id("intent_relay"), INTENT_RELAY_BLOCK);
@@ -164,6 +194,8 @@ public final class ManifestationBlocks {
         Registry.register(BuiltInRegistries.BLOCK, Manifestation.id("hex_box"), HEX_RELIQUARY_BLOCK);
         Registry.register(BuiltInRegistries.BLOCK, Manifestation.id("mind_vault"), MIND_VAULT_BLOCK);
         Registry.register(BuiltInRegistries.BLOCK, Manifestation.id("equation_synth"), EQUATION_SYNTH_BLOCK);
+        Registry.register(BuiltInRegistries.BLOCK, Manifestation.id("intent_projector"), INTENT_PROJECTOR_BLOCK);
+        Registry.register(BuiltInRegistries.BLOCK, Manifestation.id("circle_projector"), CIRCLE_PROJECTOR_BLOCK);
         Registry.register(BuiltInRegistries.BLOCK, Manifestation.id("permanent_threshold_frame"), PERMANENT_THRESHOLD_FRAME_BLOCK);
         Registry.register(BuiltInRegistries.BLOCK, Manifestation.id("permanent_threshold_frame_top_right"), PERMANENT_THRESHOLD_FRAME_TOP_RIGHT_BLOCK);
         Registry.register(BuiltInRegistries.BLOCK, Manifestation.id("permanent_threshold_frame_bottom_left"), PERMANENT_THRESHOLD_FRAME_BOTTOM_LEFT_BLOCK);
@@ -176,6 +208,8 @@ public final class ManifestationBlocks {
         Registry.register(BuiltInRegistries.ITEM, Manifestation.id("hex_box"), HEX_RELIQUARY_ITEM);
         Registry.register(BuiltInRegistries.ITEM, Manifestation.id("mind_vault"), MIND_VAULT_ITEM);
         Registry.register(BuiltInRegistries.ITEM, Manifestation.id("equation_synth"), EQUATION_SYNTH_ITEM);
+        Registry.register(BuiltInRegistries.ITEM, Manifestation.id("intent_projector"), INTENT_PROJECTOR_ITEM);
+        Registry.register(BuiltInRegistries.ITEM, Manifestation.id("circle_projector"), CIRCLE_PROJECTOR_ITEM);
 
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries ->
             {
@@ -183,6 +217,8 @@ public final class ManifestationBlocks {
                 entries.accept(HEX_RELIQUARY_ITEM);
                 entries.accept(MIND_VAULT_ITEM);
                 entries.accept(EQUATION_SYNTH_ITEM);
+                entries.accept(INTENT_PROJECTOR_ITEM);
+                entries.accept(CIRCLE_PROJECTOR_ITEM);
             }
         );
 
@@ -220,6 +256,18 @@ public final class ManifestationBlocks {
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
             Manifestation.id("equation_synth"),
             FabricBlockEntityTypeBuilder.create(EquationSynthBlockEntity::new, EQUATION_SYNTH_BLOCK).build()
+        );
+
+        INTENT_PROJECTOR_BLOCK_ENTITY = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            Manifestation.id("intent_projector"),
+            FabricBlockEntityTypeBuilder.create(IntentProjectorBlockEntity::new, INTENT_PROJECTOR_BLOCK).build()
+        );
+
+        CIRCLE_PROJECTOR_BLOCK_ENTITY = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            Manifestation.id("circle_projector"),
+            FabricBlockEntityTypeBuilder.create(CircleProjectorBlockEntity::new, CIRCLE_PROJECTOR_BLOCK).build()
         );
 
     }

@@ -9,6 +9,7 @@ import at.petrak.hexcasting.api.casting.eval.vm.SpellContinuation
 import at.petrak.hexcasting.common.lib.hex.HexEvalSounds
 import com.bluup.manifestation.common.menu.MenuPayload
 import com.bluup.manifestation.server.ManifestationServer
+import com.bluup.manifestation.server.MenuReadingEnv
 import com.bluup.manifestation.server.MenuSessionRegistry
 import com.bluup.manifestation.server.mishap.MishapMenuOpenLoop
 import com.bluup.manifestation.server.mishap.MishapRequiresCasterWill
@@ -25,10 +26,6 @@ object OpCreateGridMenu : Action {
         val stack = image.stack.toMutableList()
         val columns = MenuReader.readColumnCount(stack)
         val menu = MenuReader.readMenu(stack)
-        val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresCasterWill()
-        if (caster is FakePlayer) {
-            throw MishapRequiresCasterWill()
-        }
         val payload = MenuPayload(
             menu.title,
             menu.entries,
@@ -38,8 +35,15 @@ object OpCreateGridMenu : Action {
             env.castingHand,
             MenuDispatchSourceResolver.fromEnvironment(env)
         )
-        if (MenuOpenLoopGuard.shouldMishap(caster, payload)) throw MishapMenuOpenLoop()
         val image2 = image.withUsedOp().copy(stack = stack)
+        if (env is MenuReadingEnv) {
+            return env.open(payload, image2)
+        }
+        val caster = env.castingEntity as? ServerPlayer ?: throw MishapRequiresCasterWill()
+        if (caster is FakePlayer) {
+            throw MishapRequiresCasterWill()
+        }
+        if (MenuOpenLoopGuard.shouldMishap(caster, payload)) throw MishapMenuOpenLoop()
         val circleContext = if (env is CircleCastEnv) {
             val imp = env.impetus
             if (imp != null) {

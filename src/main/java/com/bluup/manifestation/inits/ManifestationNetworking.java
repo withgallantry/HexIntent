@@ -9,6 +9,9 @@ public final class ManifestationNetworking {
     public static final ResourceLocation MENU_INVALIDATE_S2C = Manifestation.id("menu_invalidate");
     public static final ResourceLocation MENU_STATE_S2C = Manifestation.id("menu_state");
     public static final ResourceLocation DISPATCH_ACTION_C2S = Manifestation.id("dispatch_action");
+    public static final ResourceLocation PROJECTOR_ACTION_C2S = Manifestation.id("projector_action");
+    public static final ResourceLocation PROJECTOR_EDIT_C2S = Manifestation.id("projector_edit");
+    public static final ResourceLocation PROJECTOR_STATE_S2C = Manifestation.id("projector_state");
     public static final ResourceLocation INTENT_SHIFTER_RUNES_S2C = Manifestation.id("intent_shifter_runes");
     public static final ResourceLocation SPLINTER_SNAPSHOT_S2C = Manifestation.id("splinter_snapshot");
     public static final ResourceLocation HEX_TRAIL_S2C = Manifestation.id("hex_trail");

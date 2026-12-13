@@ -94,7 +94,9 @@ object MenuSessionRegistry {
 
     private val byPlayer: MutableMap<UUID, MenuSession> = mutableMapOf()
 
-    private val dispatching: MutableMap<UUID, MenuSession> = mutableMapOf()
+    private class Dispatch(val session: MenuSession, val openBefore: MenuSession?)
+
+    private val dispatching: MutableMap<UUID, Dispatch> = mutableMapOf()
 
     @JvmStatic
     fun clearForPlayer(playerId: UUID) {
@@ -180,7 +182,7 @@ object MenuSessionRegistry {
         ResolveResult(null, Component.translatable("message.manifestation.menu_expired"))
 
     fun <T> withDispatch(player: ServerPlayer, session: MenuSession, block: () -> T): T {
-        val previous = dispatching.put(player.uuid, session)
+        val previous = dispatching.put(player.uuid, Dispatch(session, byPlayer[player.uuid]))
         try {
             return block()
         } finally {
@@ -194,11 +196,12 @@ object MenuSessionRegistry {
 
     @JvmStatic
     fun stateSessionFor(player: ServerPlayer): MenuSession? {
-        val open = byPlayer[player.uuid]
-        if (open != null && open.expiresAtMs >= System.currentTimeMillis()) {
+        val dispatch = dispatching[player.uuid]
+        val open = byPlayer[player.uuid]?.takeIf { it.expiresAtMs >= System.currentTimeMillis() }
+        if (open != null && (dispatch == null || open === dispatch.session || open !== dispatch.openBefore)) {
             return open
         }
-        return dispatching[player.uuid]
+        return dispatch?.session
     }
 
     @JvmStatic

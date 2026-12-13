@@ -109,6 +109,8 @@ object ManifestationServer : ModInitializer {
         registerC2SReceivers()
         registerLifecycleCleanup()
         SplinterRuntime.register()
+        MenuHexReader.register()
+        ProjectionSync.register()
 
         Manifestation.LOGGER.info(
             "Manifestation: registered menu constructors, menu actions, ui iota types, and dispatch receiver."
@@ -374,6 +376,72 @@ object ManifestationServer : ModInitializer {
                     preservedImage,
                     dispatch.session
                 )
+            }
+        }
+
+        ServerPlayNetworking.registerGlobalReceiver(
+            ManifestationNetworking.PROJECTOR_ACTION_C2S
+        ) { server, player, _, buf, _ ->
+            if (!MenuDispatchAbuseGuard.shouldAllow(player)) {
+                return@registerGlobalReceiver
+            }
+            val pos: BlockPos
+            val menuId: UUID
+            val entryIndex: Int
+            val inputOrder = mutableListOf<Int>()
+            try {
+                pos = buf.readBlockPos()
+                menuId = buf.readUUID()
+                entryIndex = buf.readVarInt()
+                val orderCount = buf.readVarInt()
+                if (orderCount < 0 || orderCount > MAX_INPUTS) {
+                    return@registerGlobalReceiver
+                }
+                repeat(orderCount) {
+                    inputOrder.add(buf.readVarInt())
+                }
+            } catch (t: Throwable) {
+                Manifestation.LOGGER.warn(
+                    "Manifestation dispatch: rejecting malformed projector click from {}",
+                    player.name.string,
+                    t
+                )
+                return@registerGlobalReceiver
+            }
+
+            server.execute {
+                IntentProjection.handleClick(player, pos, menuId, entryIndex, inputOrder)
+            }
+        }
+
+        ServerPlayNetworking.registerGlobalReceiver(
+            ManifestationNetworking.PROJECTOR_EDIT_C2S
+        ) { server, player, _, buf, _ ->
+            val pos: BlockPos
+            val menuId: UUID
+            val edits = LinkedHashMap<Int, MenuEntryState>()
+            try {
+                pos = buf.readBlockPos()
+                menuId = buf.readUUID()
+                val count = buf.readVarInt()
+                if (count < 0 || count > MAX_STATE_ENTRIES) {
+                    return@registerGlobalReceiver
+                }
+                repeat(count) {
+                    val index = buf.readVarInt()
+                    edits[index] = MenuEntryState.read(buf)
+                }
+            } catch (t: Throwable) {
+                Manifestation.LOGGER.warn(
+                    "Manifestation dispatch: rejecting malformed projector edit from {}",
+                    player.name.string,
+                    t
+                )
+                return@registerGlobalReceiver
+            }
+
+            server.execute {
+                IntentProjection.handleEdit(player, pos, menuId, edits)
             }
         }
 

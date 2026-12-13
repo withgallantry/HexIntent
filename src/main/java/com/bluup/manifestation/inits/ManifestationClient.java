@@ -1,6 +1,8 @@
 package com.bluup.manifestation.client;
 
 import com.bluup.manifestation.Manifestation;
+import com.bluup.manifestation.client.menu.projection.MenuProjector;
+import com.bluup.manifestation.client.menu.projection.ProjectorLensOverlay;
 import com.bluup.manifestation.client.menu.ui.MenuScreen;
 import com.bluup.manifestation.client.menu.ui.MenuShaders;
 import com.bluup.manifestation.client.hud.StaffBatteryHudOverlay;
@@ -25,6 +27,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 
@@ -72,6 +75,7 @@ public final class ManifestationClient implements ClientModInitializer {
         HexReliquaryLensOverlay.register();
         IntentShifterLensOverlay.register();
         MindVaultLensOverlay.register();
+        ProjectorLensOverlay.register();
         IntentShifterRuneEffects.register();
         SplinterVisuals.register();
         HexTrailVisuals.register();
@@ -79,6 +83,7 @@ public final class ManifestationClient implements ClientModInitializer {
         SpellCircleVisuals.register();
         StaffBatteryHudOverlay.register();
         MenuShaders.register();
+        MenuProjector.register();
         EquationShaderLibrary.register();
         CorridorPortalShader.register();
 
@@ -137,6 +142,35 @@ public final class ManifestationClient implements ClientModInitializer {
                             screen.applyStateUpdates(updates);
                         }
                     });
+                }
+        );
+
+        ClientPlayNetworking.registerGlobalReceiver(
+                ManifestationNetworking.PROJECTOR_STATE_S2C,
+                (client, handler, buf, responseSender) -> {
+                    final BlockPos pos;
+                    final UUID menuId;
+                    final boolean answer;
+                    final Map<Integer, MenuEntryState> states = new LinkedHashMap<>();
+                    try {
+                        pos = buf.readBlockPos();
+                        menuId = buf.readUUID();
+                        answer = buf.readBoolean();
+                        int count = buf.readVarInt();
+                        if (count < 0 || count > MAX_STATE_UPDATES) {
+                            Manifestation.LOGGER.warn("Manifestation: ignoring projector state packet with {} updates", count);
+                            return;
+                        }
+                        for (int i = 0; i < count; i++) {
+                            int index = buf.readVarInt();
+                            states.put(index, MenuEntryState.read(buf));
+                        }
+                    } catch (Throwable t) {
+                        Manifestation.LOGGER.error("Manifestation: failed to decode projector state packet", t);
+                        return;
+                    }
+
+                    client.execute(() -> MenuProjector.receiveState(pos, menuId, answer, states));
                 }
         );
 

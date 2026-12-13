@@ -1,0 +1,27 @@
+{
+  "name": "hexcasting.entry.manifestation_circle_projector",
+  "category": "hexcasting:items",
+  "icon": "manifestation:circle_projector",
+  "sortnum": 914,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "manifestation:circle_projector",
+      "title": "hexcasting.entry.manifestation_circle_projector",
+      "text": "hexcasting.page.manifestation.circle_projector.overview"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "hexcasting.page.manifestation.circle_projector.stack"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "hexcasting.page.manifestation.circle_projector.timeout"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "manifestation:circle_projector"
+    }
+  ]
+}

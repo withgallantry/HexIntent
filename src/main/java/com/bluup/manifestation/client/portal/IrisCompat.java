@@ -31,6 +31,7 @@ public final class IrisCompat {
     public static void onFinalPassComplete() {
         finalPassHookSeen = true;
         CorridorPortalShader.flushDeferred();
+        com.bluup.manifestation.client.menu.projection.ProjectionCanvas.flushDeferred();
     }
 
     private static Method shaderPackInUse() {

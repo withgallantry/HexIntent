@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "manifestation:intent_projector"
+    },
+    {
+      "item": "hexcasting:slate"
+    },
+    {
+      "item": "hexcasting:charged_amethyst"
+    }
+  ],
+  "result": {
+    "item": "manifestation:circle_projector",
+    "count": 1
+  }
+}

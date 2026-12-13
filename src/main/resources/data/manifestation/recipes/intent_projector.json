@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " L ",
+    "ACA",
+    "SSS"
+  ],
+  "key": {
+    "L": {
+      "item": "hexcasting:lens"
+    },
+    "A": {
+      "item": "hexcasting:amethyst_dust"
+    },
+    "C": {
+      "item": "hexcasting:charged_amethyst"
+    },
+    "S": {
+      "item": "hexcasting:slate_block"
+    }
+  },
+  "result": {
+    "item": "manifestation:intent_projector",
+    "count": 1
+  }
+}

@@ -117,6 +117,28 @@ object MenuActionDispatcher {
         }
     }
 
+    @JvmStatic
+    fun dispatchProjected(
+        player: ServerPlayer,
+        env: CastingEnvironment,
+        session: MenuSession,
+        image: CastingImage,
+        inputIotas: List<Iota>,
+        iotas: List<Iota>
+    ) {
+        if (iotas.isEmpty() || iotas.size > MAX_ACTION_IOTAS) {
+            return
+        }
+        Manifestation.LOGGER.info(
+            "MenuActionDispatcher: dispatching {} iotas for player {} from an Intent Projector",
+            iotas.size,
+            player.name.string
+        )
+        MenuSessionRegistry.withDispatch(player, session) {
+            runIn(env, image, inputIotas, iotas, player.serverLevel())
+        }
+    }
+
     private fun dispatchCircle(
         player: ServerPlayer,
         session: MenuSession,
