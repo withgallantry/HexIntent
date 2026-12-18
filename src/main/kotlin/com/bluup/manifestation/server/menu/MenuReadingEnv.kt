@@ -18,10 +18,17 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.phys.Vec3
 import java.util.function.Predicate
 
-class MenuReadingEnv(world: ServerLevel) : CastingEnvironment(world) {
+
+class MenuReadingEnv(
+    world: ServerLevel,
+    private val inRange: (Vec3) -> Boolean,
+    private val pay: (Long, Boolean) -> Long
+) : CastingEnvironment(world) {
 
     var opened: MenuHexReader.Menu? = null
         private set
+
+    var quoting: Boolean = false
 
     fun open(payload: MenuPayload, image: CastingImage): OperationResult {
         opened = MenuHexReader.Menu(payload, image.withOverriddenUsedOps(0).serializeToNbt())
@@ -30,13 +37,15 @@ class MenuReadingEnv(world: ServerLevel) : CastingEnvironment(world) {
 
     override fun getCastingEntity(): LivingEntity? = null
 
-    override fun extractMedia(cost: Long, simulate: Boolean): Long = cost
+    override fun isEnlightened(): Boolean = quoting
 
-    override fun isVecInRange(vec: Vec3): Boolean = false
+    override fun extractMedia(cost: Long, simulate: Boolean): Long = pay(cost, simulate)
 
-    override fun extractMediaEnvironment(cost: Long, simulate: Boolean): Long = cost
+    override fun isVecInRange(vec: Vec3): Boolean = inRange(vec)
 
-    override fun isVecInRangeEnvironment(vec: Vec3): Boolean = false
+    override fun extractMediaEnvironment(cost: Long, simulate: Boolean): Long = pay(cost, simulate)
+
+    override fun isVecInRangeEnvironment(vec: Vec3): Boolean = inRange(vec)
 
     override fun hasEditPermissionsAtEnvironment(pos: BlockPos): Boolean = false
 

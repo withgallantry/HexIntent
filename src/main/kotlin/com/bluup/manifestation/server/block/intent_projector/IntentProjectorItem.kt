@@ -2,9 +2,9 @@ package com.bluup.manifestation.server.block
 
 import at.petrak.hexcasting.api.casting.iota.Iota
 import at.petrak.hexcasting.api.casting.iota.IotaType
+import at.petrak.hexcasting.api.casting.iota.ListIota
 import at.petrak.hexcasting.api.item.IotaHolderItem
 import com.bluup.manifestation.server.KotlinNbtCompat
-import com.bluup.manifestation.server.MenuHexReader
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
@@ -26,9 +26,7 @@ class IntentProjectorItem(block: Block, properties: Properties) : BlockItem(bloc
 
     override fun writeable(stack: ItemStack): Boolean = true
 
-    override fun canWrite(stack: ItemStack, iota: Iota?): Boolean {
-        return iota == null || MenuHexReader.read(iota) is MenuHexReader.Menu
-    }
+    override fun canWrite(stack: ItemStack, iota: Iota?): Boolean = iota == null || iota is ListIota
 
     override fun writeDatum(stack: ItemStack, iota: Iota?) {
         if (iota == null) {
@@ -51,10 +49,10 @@ class IntentProjectorItem(block: Block, properties: Properties) : BlockItem(bloc
         state: BlockState
     ): Boolean {
         val updated = super.updateCustomBlockEntityTag(pos, level, player, stack, state)
-        val hex = (level as? ServerLevel)?.let { readIota(stack, it) } ?: return updated
-        val menu = MenuHexReader.read(hex) as? MenuHexReader.Menu ?: return updated
+        val serverLevel = level as? ServerLevel ?: return updated
+        val hex = readIota(stack, serverLevel) ?: return updated
         val projector = level.getBlockEntity(pos) as? IntentProjectorBlockEntity ?: return updated
-        projector.install(menu)
+        projector.project(hex)
         return true
     }
 

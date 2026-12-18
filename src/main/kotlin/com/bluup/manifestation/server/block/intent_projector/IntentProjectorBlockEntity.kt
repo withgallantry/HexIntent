@@ -2,24 +2,29 @@ package com.bluup.manifestation.server.block
 
 import at.petrak.hexcasting.api.addldata.ADIotaHolder
 import at.petrak.hexcasting.api.casting.iota.Iota
+import at.petrak.hexcasting.api.casting.iota.ListIota
 import at.petrak.hexcasting.api.utils.extractMedia
 import at.petrak.hexcasting.common.lib.HexItems
+import at.petrak.hexcasting.common.lib.HexSounds
 import com.bluup.manifestation.common.menu.ProjectedMenu
 import com.bluup.manifestation.common.menu.ProjectionHost
 import com.bluup.manifestation.server.KotlinNbtCompat
 import com.bluup.manifestation.server.MenuHexReader
+import com.bluup.manifestation.server.ProjectedMenuCastEnv
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ClientGamePacketListener
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.phys.Vec3
 
 class IntentProjectorBlockEntity(
     pos: BlockPos,
@@ -32,6 +37,8 @@ class IntentProjectorBlockEntity(
 
     private var revision: Int = 0
 
+    private var mishap: Component? = null
+
     override fun projection(): ProjectedMenu? = projection
 
     override fun revision(): Int = revision
@@ -39,6 +46,8 @@ class IntentProjectorBlockEntity(
     override fun projectionCaption(gameTime: Long): Component? = null
 
     fun media(): Long = media
+
+    fun mishap(): Component? = mishap
 
     fun hasInfiniteMedia(): Boolean = media < 0
 
@@ -79,43 +88,48 @@ class IntentProjectorBlockEntity(
         return cost - taken
     }
 
-    fun install(menu: MenuHexReader.Menu) {
-        projection = ProjectedMenu.create(menu.payload, menu.image)
+    fun project(hex: Iota) {
+        val level = level as? ServerLevel ?: return
+        when (val reading = MenuHexReader.read(hex, level, ::inAmbit, ::payMedia)) {
+            is MenuHexReader.Menu -> {
+                mishap = null
+                projection = ProjectedMenu.create(reading.payload, reading.image)
+                level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.0f, 1.5f)
+            }
+            is MenuHexReader.NoMenu -> {
+                mishap = reading.message
+                projection = null
+                level.playSound(null, worldPosition, HexSounds.SPELL_CIRCLE_FAIL, SoundSource.BLOCKS, 1.0f, 1.0f)
+            }
+        }
         updateLit()
         markUpdated()
     }
+
+    private fun inAmbit(vec: Vec3): Boolean =
+        vec.distanceToSqr(Vec3.atCenterOf(worldPosition)) <= ProjectedMenuCastEnv.AMBIT_SQ
 
     override fun writeable(): Boolean = true
 
     override fun readIotaTag(): CompoundTag? = null
 
     override fun writeIota(iota: Iota?, simulate: Boolean): Boolean {
-        if (iota == null) {
-            if (!simulate) {
-                clearProjection()
+        if (iota != null && iota !is ListIota) {
+            if (simulate) {
+                throw MenuHexReader.notAMenu(iota)
             }
-            return true
+            return false
         }
-        when (val reading = MenuHexReader.read(iota)) {
-            is MenuHexReader.NoMenu -> {
-                if (simulate) {
-                    throw reading.mishap
-                }
-                return false
-            }
-            is MenuHexReader.Menu -> if (!simulate) {
-                install(reading)
-                level?.playSound(
-                    null, worldPosition, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.0f, 1.5f
-                )
-            }
+        if (!simulate) {
+            if (iota == null) clearProjection() else project(iota)
         }
         return true
     }
 
     private fun clearProjection() {
-        if (projection != null) {
+        if (projection != null || mishap != null) {
             projection = null
+            mishap = null
             updateLit()
             markUpdated()
         }
@@ -133,6 +147,11 @@ class IntentProjectorBlockEntity(
         super.load(tag)
         projection = ProjectedMenu.load(tag)
         media = KotlinNbtCompat.getLong(tag, TAG_MEDIA)
+        mishap = if (KotlinNbtCompat.contains(tag, TAG_MISHAP)) {
+            Component.Serializer.fromJson(KotlinNbtCompat.getString(tag, TAG_MISHAP))
+        } else {
+            null
+        }
         revision++
     }
 
@@ -140,6 +159,7 @@ class IntentProjectorBlockEntity(
         super.saveAdditional(tag)
         projection?.save(tag)
         KotlinNbtCompat.putLong(tag, TAG_MEDIA, media)
+        saveMishap(tag)
     }
 
     override fun getUpdateTag(): CompoundTag {
@@ -147,7 +167,12 @@ class IntentProjectorBlockEntity(
         KotlinNbtCompat.putBoolean(tag, TAG_SYNC, true)
         projection?.saveView(tag)
         KotlinNbtCompat.putLong(tag, TAG_MEDIA, media)
+        saveMishap(tag)
         return tag
+    }
+
+    private fun saveMishap(tag: CompoundTag) {
+        mishap?.let { KotlinNbtCompat.putString(tag, TAG_MISHAP, Component.Serializer.toJson(it)) }
     }
 
     override fun getUpdatePacket(): Packet<ClientGamePacketListener> {
@@ -162,6 +187,7 @@ class IntentProjectorBlockEntity(
     companion object {
         private const val TAG_SYNC = "synced"
         private const val TAG_MEDIA = "media"
+        private const val TAG_MISHAP = "mishap"
 
         const val MAX_MEDIA: Long = 9_000_000_000_000_000_000L
     }

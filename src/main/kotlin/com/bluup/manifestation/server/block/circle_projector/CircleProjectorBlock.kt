@@ -126,7 +126,7 @@ class CircleProjectorBlock(properties: Properties) : BlockCircleComponent(proper
 
         val hex = imageIn.stack.lastOrNull()
             ?: return refuse(MishapNotEnoughArgs(1, 0), imageIn, env, impetus, pos, bs)
-        val menu = when (val reading = MenuHexReader.read(hex)) {
+        val menu = when (val reading = MenuHexReader.read(hex, world, env::isVecInRange, env::extractMedia)) {
             is MenuHexReader.NoMenu -> return refuse(reading.mishap, imageIn, env, impetus, pos, bs)
             is MenuHexReader.Menu -> reading
         }

@@ -3,6 +3,7 @@ package com.bluup.manifestation.mixin;
 import at.petrak.hexcasting.api.casting.castables.SpellAction;
 import at.petrak.hexcasting.api.casting.eval.CastingEnvironment;
 import at.petrak.hexcasting.api.casting.iota.Iota;
+import at.petrak.hexcasting.api.casting.iota.ListIota;
 import at.petrak.hexcasting.common.casting.actions.rw.OpWrite;
 import com.bluup.manifestation.server.MenuHexReader;
 import com.bluup.manifestation.server.block.IntentProjectorItem;
@@ -30,9 +31,8 @@ public abstract class OpWriteProjectorMixin {
         CallbackInfoReturnable<SpellAction.Result> cir,
         @Local ItemStack stack
     ) {
-        if (stack.getItem() instanceof IntentProjectorItem
-            && MenuHexReader.INSTANCE.read(args.get(0)) instanceof MenuHexReader.NoMenu refused) {
-            throw refused.getMishap();
+        if (stack.getItem() instanceof IntentProjectorItem && !(args.get(0) instanceof ListIota)) {
+            throw MenuHexReader.INSTANCE.notAMenu(args.get(0));
         }
     }
 }

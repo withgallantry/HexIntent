@@ -56,7 +56,7 @@ class ProjectedMenuCastEnv(
     companion object {
         const val AMBIT = 16.0
         private const val RANGE_EPSILON = 1.0e-11
-        private const val AMBIT_SQ = AMBIT * AMBIT + RANGE_EPSILON
+        const val AMBIT_SQ = AMBIT * AMBIT + RANGE_EPSILON
         private const val GREAT_SENTINEL_RANGE_SQ = 16.0 * 16.0 + RANGE_EPSILON
     }
 }

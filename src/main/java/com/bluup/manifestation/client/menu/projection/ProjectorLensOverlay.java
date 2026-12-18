@@ -11,6 +11,7 @@ import com.mojang.datafixers.util.Pair;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.text.DecimalFormat;
 
@@ -32,6 +33,10 @@ public final class ProjectorLensOverlay {
                         DUST_AMOUNT.format(projector.media() / (double) MediaConstants.DUST_UNIT)
                     );
                 lines.add(new Pair<>(new ItemStack(HexItems.AMETHYST_DUST), media));
+                Component mishap = projector.mishap();
+                if (mishap != null) {
+                    lines.add(new Pair<>(new ItemStack(Items.BARRIER), mishap.copy().withStyle(ChatFormatting.RED)));
+                }
             }
         );
 

@@ -12,12 +12,16 @@ import at.petrak.hexcasting.api.casting.mishaps.Mishap
 import at.petrak.hexcasting.api.casting.mishaps.MishapEvalTooMuch
 import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota
 import at.petrak.hexcasting.api.casting.mishaps.MishapStackSize
+import at.petrak.hexcasting.api.casting.mishaps.MishapUnenlightened
 import at.petrak.hexcasting.api.mod.HexConfig
 import com.bluup.manifestation.common.menu.MenuPayload
 import com.bluup.manifestation.server.mishap.MishapMenuHexFailed
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.phys.Vec3
 
 object MenuHexReader {
 
@@ -25,7 +29,7 @@ object MenuHexReader {
 
     class Menu(val payload: MenuPayload, val image: CompoundTag) : Reading
 
-    class NoMenu(val mishap: Mishap) : Reading
+    class NoMenu(val mishap: Mishap, val message: Component?) : Reading
 
     private var server: MinecraftServer? = null
 
@@ -42,18 +46,17 @@ object MenuHexReader {
         })
     }
 
-    fun read(hex: Iota): Reading {
+    fun read(hex: Iota, world: ServerLevel, inRange: (Vec3) -> Boolean, pay: (Long, Boolean) -> Long): Reading {
         val server = server
         if (hex !is ListIota || server == null || !server.isSameThread) {
-            return notAMenu(hex)
+            return NoMenu(notAMenu(hex), null)
         }
         if (stepsTick != server.tickCount) {
             stepsTick = server.tickCount
             stepsLeft = HexConfig.server().maxOpCount()
         }
 
-        val world = server.overworld()
-        val env = MenuReadingEnv(world)
+        val env = MenuReadingEnv(world, inRange, pay)
         val vm = CastingVM(CastingImage(), env)
         var continuation: SpellContinuation = SpellContinuation.Done.pushFrame(FrameEvaluate(hex.list, false))
         while (continuation is SpellContinuation.NotDone) {
@@ -62,10 +65,16 @@ object MenuHexReader {
             }
             stepsLeft--
 
+            env.quoting = vm.image.parenCount > 0
             val result = continuation.frame.evaluate(continuation.next, world, vm)
+            if (result.sideEffects.any { it is OperatorSideEffect.AttemptSpell }) {
+                return noMenu(env, MishapMenuHexFailed(Component.translatable(SPELL_REFUSED)))
+            }
             for (effect in result.sideEffects) {
-                if (effect is OperatorSideEffect.DoMishap) {
-                    return failed(env, effect.mishap, effect.errorCtx)
+                when (effect) {
+                    is OperatorSideEffect.DoMishap -> return failed(env, effect.mishap, effect.errorCtx)
+                    is OperatorSideEffect.ConsumeMedia -> env.extractMedia(effect.amount, false)
+                    else -> {}
                 }
             }
             result.newData?.let { vm.image = it }
@@ -75,14 +84,29 @@ object MenuHexReader {
             env.opened?.let { return it }
             continuation = result.continuation
         }
-        return notAMenu(hex)
+        return noMenu(env, notAMenu(hex))
     }
 
-    private fun notAMenu(iota: Iota): NoMenu = NoMenu(MishapInvalidIota.of(iota, 0, "manifestation.menu"))
+    fun notAMenu(iota: Iota): Mishap = MishapInvalidIota.of(iota, 0, "manifestation.menu")
+
+    private fun noMenu(env: MenuReadingEnv, mishap: Mishap): NoMenu =
+        NoMenu(mishap, mishap.errorMessageWithName(env, Mishap.Context(null, null)))
 
     private fun failed(
         env: MenuReadingEnv,
         mishap: Mishap,
         context: Mishap.Context = Mishap.Context(null, null)
-    ): NoMenu = NoMenu(MishapMenuHexFailed(mishap.errorMessageWithName(env, context)))
+    ): NoMenu {
+        val reason = if (mishap is MishapUnenlightened) {
+            Component.translatable(
+                "hexcasting.mishap.manifestation.menu_hex_failed.unenlightened",
+                context.name ?: Component.empty()
+            )
+        } else {
+            mishap.errorMessageWithName(env, context)
+        }
+        return noMenu(env, MishapMenuHexFailed(reason))
+    }
+
+    private const val SPELL_REFUSED = "hexcasting.mishap.manifestation.menu_hex_failed.spell"
 }
